@@ -90,7 +90,6 @@ textarea.code{min-height:210px;font:13px/1.45 ui-monospace,Menlo,Consolas,monosp
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="t1" aria-selected="true" data-tab="catat">Catat temuan</button>
     <button class="tab" role="tab" id="t2" aria-selected="false" tabindex="-1" data-tab="laporan">Laporan harian</button>
-    <button class="tab" role="tab" id="t3" aria-selected="false" tabindex="-1" data-tab="sheet">Sheet</button>
   </div>
 </header>
 <main class="wrap">
@@ -126,28 +125,6 @@ textarea.code{min-height:210px;font:13px/1.45 ui-monospace,Menlo,Consolas,monosp
     <div class="card"><div class="row between"><h2>Temuan hari ini</h2><span class="row"><span class="sub" id="n-count"></span><span class="pill" id="sync" hidden></span></span></div><div id="list"></div></div>
   </section>
   <section id="v-laporan" aria-labelledby="t2" hidden></section>
-  <section id="v-sheet" aria-labelledby="t3" hidden>
-    <div class="card">
-      <h2>Simpan ke Google Sheet</h2>
-      <p class="hint">Setiap temuan otomatis dikirim ke Sheet, sehingga bisa dilihat semua petugas. Jika sinyal hilang, data menunggu dan dikirim ulang saat online.</p>
-      <div class="field"><label for="g-url">URL Web App Apps Script</label><input id="g-url" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec"></div>
-      <div class="row" style="margin-top:12px"><button class="btn" type="button" id="g-save">Simpan dan tes</button><button class="btn alt" type="button" id="g-pull">Muat dari Sheet</button><button class="btn alt" type="button" id="g-push">Kirim ulang tanggal ini</button></div>
-      <p class="hint" id="g-stat" role="status"></p>
-      <p class="hint">Sinkronisasi hanya berjalan jika aplikasi dibuka dari alamat sendiri, misalnya GitHub Pages, bukan dari halaman artifact Claude.</p>
-    </div>
-    <div class="card">
-      <h3>Cara memasang</h3>
-      <ol class="steps">
-        <li>Buat Google Sheet baru. Buka menu Ekstensi, lalu Apps Script.</li>
-        <li>Hapus isi editor, tempel skrip di bawah, lalu simpan.</li>
-        <li>Pilih Deploy, New deployment, jenis Web app. Isi Execute as: Me dan Who has access: Anyone. Klik Deploy dan izinkan akses.</li>
-        <li>Salin URL Web App yang berakhiran /exec, tempel di kolom atas, lalu tekan Simpan dan tes.</li>
-      </ol>
-      <label for="g-code" class="sub" style="margin-top:12px">Skrip Apps Script</label>
-      <textarea id="g-code" class="code" readonly></textarea>
-      <div class="row" style="margin-top:12px"><button class="btn alt" type="button" id="g-copy">Salin skrip</button></div>
-    </div>
-  </section>
 </main>
 <div id="lb" role="dialog" aria-modal="true" aria-label="Foto temuan" hidden><img id="lb-img" alt="Foto temuan diperbesar"><button class="btn" type="button" id="lb-x">Tutup</button></div>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -160,39 +137,6 @@ const pad=n=>String(n).padStart(2,"0");
 const nowT=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())};
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
 let S={meta:{shift:0,nama:"",regu:""},days:{}},date=today(),tab="catat",sev=1,st=0,armed=null,armedDel=null;
-const GS_CODE=String.raw`var NAMA='Temuan',FOLDER='Foto Temuan Security';
-var HEAD=['ID','Tanggal','Jam','Shift','Petugas','Regu','Area','Jenis temuan','Risiko','Uraian','Tindakan','Status','Diperbarui','Foto'];
-function lembar_(){
-  var ss=SpreadsheetApp.getActiveSpreadsheet(),s=ss.getSheetByName(NAMA);
-  if(!s){s=ss.insertSheet(NAMA);s.appendRow(HEAD);s.setFrozenRows(1);s.getRange('A:C').setNumberFormat('@');s.getRange('A1:N1').setFontWeight('bold')}
-  if(s.getRange(1,14).getValue()!=='Foto')s.getRange(1,14).setValue('Foto').setFontWeight('bold');
-  return s}
-function folder_(){var it=DriveApp.getFoldersByName(FOLDER);return it.hasNext()?it.next():DriveApp.createFolder(FOLDER)}
-function json_(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON)}
-function doPost(e){
-  var kunci=LockService.getScriptLock();kunci.waitLock(20000);
-  try{
-    var b=JSON.parse(e.postData.contents),s=lembar_(),n=s.getLastRow(),
-        ids=n>1?s.getRange(2,1,n-1,1).getValues().map(function(r){return String(r[0])}):[],
-        i=ids.indexOf(b.id);
-    if(b.action==='delete'){if(i>=0)s.deleteRow(i+2);return json_({ok:true})}
-    var links=[];
-    if(b.foto&&b.foto.length){
-      var f=folder_();
-      b.foto.forEach(function(d,k){
-        var blob=Utilities.newBlob(Utilities.base64Decode(d.split(',')[1]),'image/jpeg',b.tanggal+'_'+b.id+'_'+(k+1)+'.jpg');
-        links.push(f.createFile(blob).getUrl())})}
-    var r=[b.id,b.tanggal,b.jam,b.shift,b.petugas,b.regu,b.area,b.jenis,b.risiko,b.uraian,b.tindakan,b.status,new Date()];
-    if(i>=0){s.getRange(i+2,1,1,13).setValues([r]);if(links.length)s.getRange(i+2,14).setValue(links.join('\n'))}
-    else{r.push(links.join('\n'));s.appendRow(r)}
-    return json_({ok:true,foto:links})
-  }catch(err){return json_({ok:false,error:String(err)})}
-  finally{kunci.releaseLock()}}
-function doGet(e){
-  var s=lembar_(),n=s.getLastRow(),tgl=e.parameter.tanggal,
-      v=n>1?s.getRange(2,1,n-1,14).getValues():[],items=[];
-  v.forEach(function(r){if(String(r[1])===tgl)items.push({id:String(r[0]),tanggal:String(r[1]),jam:String(r[2]),shift:r[3],petugas:r[4],regu:r[5],area:r[6],jenis:r[7],risiko:r[8],uraian:r[9],tindakan:r[10],status:r[11],foto:String(r[13]||'')})});
-  return json_({ok:true,items:items})}`;
 let DB=null,FOTO={},FP=[];const MAXF=3;
 function dbOpen(){return new Promise(res=>{try{const r=indexedDB.open("temuan-foto",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");
  r.onsuccess=()=>{DB=r.result;const c=DB.transaction("f").objectStore("f").openCursor();c.onsuccess=()=>{const u=c.result;if(u){FOTO[u.key]=u.value;u.continue()}else res()};c.onerror=()=>res()};r.onerror=()=>res()}catch(e){res()}})}
@@ -219,24 +163,13 @@ async function flush(){if(!URLG||flushing)return;flushing=true;
  while(Q.length){const op=Q[0];try{const bd={...op};if(op.fotoUp){bd.foto=FOTO[op.id]||[];delete bd.fotoUp}const r=await fetch(URLG,{method:"POST",body:JSON.stringify(bd)});const j=await r.json();if(!j.ok)throw 0;Q=Q.filter(o=>o!==op);saveQ();
   if(j.foto&&j.foto.length){for(const k in S.days){const it=S.days[k].items.find(x=>x.id===op.id);if(it){it.fl=j.foto.join("\n");save();renderList()}}}}catch(e){break}}
  flushing=false;setSync()}
-const gStat=(m,bad)=>{const e=$("#g-stat");e.textContent=m;e.style.color=bad?"var(--bad)":""};
-const urlOk=u=>/^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec$/.test(u);
 async function gList(d){const r=await fetch(URLG+(URLG.includes("?")?"&":"?")+"tanggal="+d);const j=await r.json();if(!j.ok)throw 0;return j.items}
-const NETERR="Tidak bisa terhubung. Pastikan URL berakhiran /exec, akses Web App diatur Anyone, dan aplikasi dibuka dari GitHub Pages atau file sendiri.";
-async function gSave(){const u=$("#g-url").value.trim();
- if(u&&!urlOk(u)){gStat("URL tidak sesuai. Salin URL Web App yang berakhiran /exec.",1);$("#g-url").focus();return}
- URLG=u;try{localStorage.setItem("temuan-gsheet-url",u)}catch(e){}setSync();
- if(!u){gStat("Penyimpanan ke Sheet dimatikan. Data tetap tersimpan di perangkat ini.");return}
- gStat("Menguji koneksi...");try{const it=await gList(date);gStat("Terhubung. Sheet memiliki "+it.length+" baris untuk "+fmt(date)+".");flush()}catch(e){gStat(NETERR,1)}}
-async function gPull(){const tgl=date;if(!URLG)return gStat("Isi dan simpan URL Web App lebih dulu.",1);
- gStat("Memuat...");try{const it=await gList(tgl);if(tgl!==date)return;const d=day();let n=0;
+async function gPull(){const tgl=date;try{const it=await gList(tgl);if(tgl!==date)return;const d=day();let n=0;
   it.forEach(r=>{const a=(AREAS.find(x=>x[1]===r.area)||[])[0];if(!a||Q.some(o=>o.id===r.id))return;
    if(r.jenis==="NIHIL"){d.nihil[a]=true;return}
    const k=KAT.indexOf(r.jenis),o={id:r.id,sh:Math.max(0,SHIFTS.indexOf(r.shift)),pt:r.petugas,rg:r.regu,area:a,jam:r.jam,kat:k<0?7:k,sev:Math.max(0,SEV.indexOf(r.risiko)),st:Math.max(0,ST.indexOf(r.status)),uraian:r.uraian,tindak:r.tindakan,fl:r.foto||""},i=d.items.findIndex(x=>x.id===r.id);
    if(i>=0)d.items[i]=o;else{d.items.push(o);n++}});
-  save();renderList();gStat("Selesai. "+n+" temuan baru dimuat untuk "+fmt(date)+".")}catch(e){gStat(NETERR,1)}}
-function gPush(){if(!URLG)return gStat("Isi dan simpan URL Web App lebih dulu.",1);const d=day();d.items.forEach(x=>sync(date,x));Object.keys(d.nihil).forEach(a=>d.nihil[a]&&nih(date,a,true));gStat("Mengirim "+(d.items.length+Object.keys(d.nihil).length)+" baris untuk "+fmt(date)+"...")}
-function gCopy(){const r=$("#g-code");r.select();const ok=()=>toast("Skrip disalin");try{navigator.clipboard.writeText(GS_CODE).then(ok,()=>document.execCommand("copy")&&ok())}catch(e){document.execCommand("copy")&&ok()}}
+  save();renderList();if(tab==="laporan")renderLap()}catch(e){}}
 const autoShift=()=>{const h=new Date().getHours();return h>=7&&h<15?0:h>=15&&h<23?1:2};
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -274,9 +207,9 @@ function renderLap(){const d=day(),it=d.items,hi=it.filter(x=>x.sev===2).length,
  <div class="row" style="margin-top:12px"><button class="btn" type="button" data-copy="1">Salin laporan</button>
  <button class="btn ${armed?"warn":"alt"}" type="button" data-reset="1">${armed?"Yakin hapus laporan tanggal ini?":"Kosongkan laporan tanggal ini"}</button></div></div>`;
  $("#v-laporan").innerHTML=h}
-function setTab(t){tab=t;document.querySelectorAll(".tab").forEach(b=>b.tabIndex=b.dataset.tab===t?0:-1);$("#v-catat").hidden=t!=="catat";$("#v-laporan").hidden=t!=="laporan";$("#v-sheet").hidden=t!=="sheet";
+function setTab(t){tab=t;document.querySelectorAll(".tab").forEach(b=>b.tabIndex=b.dataset.tab===t?0:-1);$("#v-catat").hidden=t!=="catat";$("#v-laporan").hidden=t!=="laporan";
  document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));if(t==="laporan")renderLap();scrollTo(0,0)}
-function init(){$("#f-foto").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f||FP.length>=MAXF)return;try{FP.push(await shrink(f,$("#f-area").value));renderFP()}catch(x){toast("Foto gagal diproses. Coba ambil ulang.")}});renderFP();document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#lb").hidden=true});$("#t3").hidden=!!URLG&&location.hash!=="#sheet";Object.values(S.days).forEach(d=>d.items.forEach(x=>{if(!x.id)x.id=uid()}));$("#g-url").value=URLG;$("#g-code").value=GS_CODE;setSync();addEventListener("online",()=>flush().then(gPull));flush().then(gPull);addEventListener("visibilitychange",()=>{if(!document.hidden)flush().then(gPull)});if(!S.meta.man)S.meta.shift=autoShift();$("#m-tgl").value=date;$("#m-shift").selectedIndex=S.meta.shift;$("#m-nama").value=S.meta.nama;$("#m-regu").value=S.meta.regu;
+function init(){$("#f-foto").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f||FP.length>=MAXF)return;try{FP.push(await shrink(f,$("#f-area").value));renderFP()}catch(x){toast("Foto gagal diproses. Coba ambil ulang.")}});renderFP();document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#lb").hidden=true});Object.values(S.days).forEach(d=>d.items.forEach(x=>{if(!x.id)x.id=uid()}));setSync();addEventListener("online",()=>flush().then(gPull));flush().then(gPull);addEventListener("visibilitychange",()=>{if(!document.hidden)flush().then(gPull)});if(!S.meta.man)S.meta.shift=autoShift();$("#m-tgl").value=date;$("#m-shift").selectedIndex=S.meta.shift;$("#m-nama").value=S.meta.nama;$("#m-regu").value=S.meta.regu;
  $("#subtitle").textContent=fmt(date);
  $("#f-area").innerHTML=AREAS.map(a=>`<option value="${a[0]}">${a[1]}</option>`).join("");
  $("#f-kat").innerHTML='<option value="">Pilih jenis temuan</option>'+KAT.map((k,i)=>`<option value="${i}">${k}</option>`).join("");
@@ -287,7 +220,6 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
  if(b.id==="b-foto")return $("#f-foto").click();if(b.id==="lb-x"){$("#lb").hidden=true;return}
  if(D.rmf!==undefined){FP.splice(+D.rmf,1);renderFP();return}
  if(D.ph){const[id,i]=D.ph.split("|");$("#lb-img").src=FOTO[id][+i];$("#lb").hidden=false;$("#lb-x").focus();return}
- if(b.id==="g-save")return gSave();if(b.id==="g-pull")return gPull();if(b.id==="g-push")return gPush();if(b.id==="g-copy")return gCopy();
  if(D.sev!==undefined){sev=+D.sev;segs($("#f-sev"),SEV,sev,"sev");$(`[data-sev="${sev}"]`).focus();return}
  if(D.st!==undefined){st=+D.st;segs($("#f-st"),ST,st,"st");$(`[data-st="${st}"]`).focus();return}
  if(b.id==="simpan"){const u=$("#f-uraian").value.trim(),er=$("#f-err");
@@ -309,7 +241,7 @@ document.addEventListener("input",e=>{const t=e.target;
 document.addEventListener("change",e=>{const t=e.target;
  if(t.id==="m-shift"){S.meta.shift=t.selectedIndex;S.meta.man=1;save()}
  else if(t.id==="m-tgl"&&t.value){date=t.value;$("#subtitle").textContent=fmt(date);renderList();if(tab==="laporan")renderLap();gPull()}});
-document.addEventListener("keydown",e=>{const t=e.target.closest&&e.target.closest(".tab");if(!t||!["ArrowLeft","ArrowRight"].includes(e.key))return;const A=["catat","laporan","sheet"],T=A.filter((x,i)=>!$("#t"+(i+1)).hidden),n=T[(T.indexOf(t.dataset.tab)+(e.key==="ArrowRight"?1:T.length-1))%T.length];setTab(n);$("#t"+(A.indexOf(n)+1)).focus()});
+document.addEventListener("keydown",e=>{const t=e.target.closest&&e.target.closest(".tab");if(!t||!["ArrowLeft","ArrowRight"].includes(e.key))return;const A=["catat","laporan"],T=A.filter((x,i)=>!$("#t"+(i+1)).hidden),n=T[(T.indexOf(t.dataset.tab)+(e.key==="ArrowRight"?1:T.length-1))%T.length];setTab(n);$("#t"+(A.indexOf(n)+1)).focus()});
 dbOpen().then(init);
 </script>
 </body>
