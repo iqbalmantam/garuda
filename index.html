@@ -235,7 +235,7 @@ async function buatPdf(mode,btn){const label=btn.textContent;btn.disabled=true;b
  AREAS.map(([id,n])=>{const a=rows.filter(r=>r.area===n);return `<h2>${n} (${a.length})</h2>`+(a.length?a.map(item).join(""):`<div class="p-item">${bulan?"Tidak ada temuan.":d.nihil[id]?"Nihil, tidak ada temuan.":"Belum dikonfirmasi."}</div>`)}).join("");
  await Promise.all([...document.querySelectorAll("#print img")].map(i=>i.decode().catch(()=>{})));
  const judul=document.title;document.title="Laporan Security "+(bulan?b:date);btn.disabled=false;btn.textContent=label;window.print();setTimeout(()=>document.title=judul,1000)}
-const autoShift=()=>{const h=new Date().getHours();return h>=7&&h<19?0:1};
+const autoShift=()=>{const h=new Date().getHours();return h>=8&&h<20?0:1};
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 if(!S.v3){const m=v=>v===2?1:0;S.meta.shift=m(S.meta.shift);Object.values(S.days).forEach(d=>d.items.forEach(x=>{if(x.sh!=null)x.sh=m(x.sh)}));S.v3=1;save()}
@@ -252,7 +252,7 @@ function entryHtml(x,k,del){const cls=x.sev===2?"t":x.sev===1?"s":"";
  ${del?`<div class="row" style="margin-top:8px"><button class="btn alt" type="button" data-tog="${k}">${x.st?"Tandai sudah ditangani":"Tandai perlu tindak lanjut"}</button><button class="btn ${armedDel===k?"warn":"alt"}" type="button" data-del="${k}" aria-label="Batalkan temuan jam ${esc(x.jam)}">${armedDel===k?"Yakin batalkan?":"Batalkan"}</button></div>`:""}</div>`}
 function renderList(){renderOpen();const it=day().items;$("#n-count").textContent=it.length?it.length+" temuan":"";
  $("#list").innerHTML=it.length?it.map((x,k)=>entryHtml(x,k,true)).join(""):`<div class="empty">Belum ada temuan pada tanggal ini. Jika tidak ada kejadian, tandai nihil di tab Laporan harian.</div>`}
-function reportText(){const d=day(),m=S.meta;const L=["GARUDA UTAMA PERSADA","LAPORAN TEMUAN SECURITY HARIAN",fmt(date),"Shift: "+["Jaga Pagi (07.00–19.00)","Jaga Malam (19.00–07.00)"][m.shift],"Petugas: "+(m.nama||"-")+(m.regu?" (Regu "+m.regu+")":""),""];
+function reportText(){const d=day(),m=S.meta;const L=["GARUDA UTAMA PERSADA","LAPORAN TEMUAN SECURITY HARIAN",fmt(date),"Shift: "+["Jaga Pagi (08.00–20.00)","Jaga Malam (20.00–08.00)"][m.shift],"Petugas: "+(m.nama||"-")+(m.regu?" (Regu "+m.regu+")":""),""];
  AREAS.forEach(([id,n])=>{const its=d.items.filter(x=>x.area===id);L.push(n.toUpperCase());
   if(!its.length)L.push(d.nihil[id]?"Nihil, tidak ada temuan.":"Belum dikonfirmasi.");
   its.sort((a,b)=>a.jam.localeCompare(b.jam)).forEach((x,k)=>L.push(`${k+1}. ${x.jam} [${SEV[x.sev]}] ${KAT[x.kat]}\n   ${x.uraian}`+(x.tindak?`\n   Tindakan: ${x.tindak}`:"")+`\n   Status: ${ST[x.st]}`+(x.fl?"\n   Foto: "+x.fl.split("\n").join(", "):(FOTO[x.id]||[]).length?"\n   Foto: "+FOTO[x.id].length+" lampiran":"")));L.push("")});
