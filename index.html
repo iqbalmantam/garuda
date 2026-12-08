@@ -127,8 +127,9 @@ textarea.code{min-height:210px;font:13px/1.45 ui-monospace,Menlo,Consolas,monosp
       <div class="field"><label for="f-uraian">Apa yang terjadi</label><textarea id="f-uraian" placeholder="Siapa, apa, di mana. Contoh: Truk B 9xxx tiba tanpa surat jalan di gate depan."></textarea></div>
       <div class="field"><label for="f-tindak">Tindakan yang sudah diambil</label><textarea id="f-tindak" placeholder="Contoh: Sopir diminta menunggu, dihubungi admin gudang."></textarea></div>
       <div class="field"><span class="lab" id="l-fo">Foto bukti (maksimal 3)</span>
-        <div class="row"><button class="btn alt" type="button" id="b-foto">Ambil foto</button><span class="sub" id="fo-n"></span></div>
+        <div class="row"><button class="btn alt" type="button" id="b-foto">Ambil foto</button><button class="btn alt" type="button" id="b-galeri">Pilih dari galeri</button><span class="sub" id="fo-n"></span></div>
         <input id="f-foto" type="file" accept="image/*" capture="environment" hidden>
+        <input id="f-galeri" type="file" accept="image/*" multiple hidden>
         <div class="row" id="fo-list" style="margin-top:8px"></div></div>
       <div class="field"><span class="lab" id="l-st">Status</span><div class="seg" id="f-st" role="group" aria-labelledby="l-st" style="grid-template-columns:1fr 1fr"></div></div>
       <div class="err" id="f-err" role="alert" hidden></div>
@@ -159,11 +160,11 @@ let DB=null,FOTO={},FP=[];const MAXF=3;
 function dbOpen(){return new Promise(res=>{try{const r=indexedDB.open("temuan-foto",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");
  r.onsuccess=()=>{DB=r.result;const c=DB.transaction("f").objectStore("f").openCursor();c.onsuccess=()=>{const u=c.result;if(u){FOTO[u.key]=u.value;u.continue()}else res()};c.onerror=()=>res()};r.onerror=()=>res()}catch(e){res()}})}
 function dbPut(id){if(!DB)return;try{const t=DB.transaction("f","readwrite").objectStore("f");FOTO[id]&&FOTO[id].length?t.put(FOTO[id],id):t.delete(id)}catch(e){}}
-async function shrink(file,area){let bm;try{bm=await createImageBitmap(file,{imageOrientation:"from-image"})}catch(e){bm=await new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=URL.createObjectURL(file)})}
+async function shrink(file,area,galeri){let bm;try{bm=await createImageBitmap(file,{imageOrientation:"from-image"})}catch(e){bm=await new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=URL.createObjectURL(file)})}
  const w0=bm.width||bm.naturalWidth,h0=bm.height||bm.naturalHeight,k=Math.min(1,960/Math.max(w0,h0)),w=Math.round(w0*k),h=Math.round(h0*k),c=document.createElement("canvas");c.width=w;c.height=h;
- const x=c.getContext("2d");x.drawImage(bm,0,0,w,h);const d=new Date(),fs=Math.max(14,Math.round(w/38)),tx=aname(area)+", "+d.toLocaleDateString("id-ID")+" "+pad(d.getHours())+":"+pad(d.getMinutes());
+ const x=c.getContext("2d");x.drawImage(bm,0,0,w,h);const d=new Date(),fs=Math.max(14,Math.round(w/38)),tx=aname(area)+(galeri?", diunggah ":", ")+d.toLocaleDateString("id-ID")+" "+pad(d.getHours())+":"+pad(d.getMinutes());
  x.fillStyle="rgba(0,0,0,.6)";x.fillRect(0,h-fs*1.8,w,fs*1.8);x.fillStyle="#fff";x.font="600 "+fs+"px sans-serif";x.textBaseline="middle";x.fillText(tx,fs*.5,h-fs*.9);return c.toDataURL("image/jpeg",.7)}
-function renderFP(){$("#fo-list").innerHTML=FP.map((u,i)=>`<div class="pf"><img src="${u}" alt="Foto ${i+1}" width="56" height="56"><button class="btn alt" type="button" data-rmf="${i}" aria-label="Hapus foto ${i+1}">Hapus</button></div>`).join("");$("#fo-n").textContent=FP.length?FP.length+" dari "+MAXF:"";$("#b-foto").disabled=FP.length>=MAXF}
+function renderFP(){$("#fo-list").innerHTML=FP.map((u,i)=>`<div class="pf"><img src="${u}" alt="Foto ${i+1}" width="56" height="56"><button class="btn alt" type="button" data-rmf="${i}" aria-label="Hapus foto ${i+1}">Hapus</button></div>`).join("");$("#fo-n").textContent=FP.length?FP.length+" dari "+MAXF:"";$("#b-foto").disabled=$("#b-galeri").disabled=FP.length>=MAXF}
 function fotoHtml(x){const a=(FOTO[x.id]||[]).map((u,i)=>`<button class="ph" type="button" data-ph="${x.id}|${i}" aria-label="Perbesar foto ${i+1}"><img src="${u}" alt="Foto temuan ${i+1}" width="64" height="64"></button>`),
  l=(x.fl||"").split("\n").filter(u=>/^https:\/\//.test(u)).map((u,i)=>`<a href="${esc(u)}" target="_blank" rel="noopener">Foto Drive ${i+1}</a>`);
  return a.length||l.length?`<div class="row" style="margin-top:8px">${a.join("")}${a.length?"":l.join(" ")}</div>`:""}
@@ -274,7 +275,7 @@ function renderLap(){const d=day(),it=d.items,hi=it.filter(x=>x.sev===2).length,
 function setTab(t){tab=t;document.querySelectorAll(".tab").forEach(b=>{const on=b.dataset.tab===t;b.tabIndex=on?0:-1;b.setAttribute("aria-selected",on)});
  ["catat","laporan","tunda","dash"].forEach(v=>$("#v-"+v).hidden=v!==t);
  if(t==="laporan")renderLap();if(t==="tunda"){renderOpen();flush().then(gOpen)}if(t==="dash")loadDash();scrollTo(0,0)}
-function init(){$("#f-foto").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f||FP.length>=MAXF)return;try{FP.push(await shrink(f,$("#f-area").value));renderFP()}catch(x){toast("Foto gagal diproses. Coba ambil ulang.")}});renderFP();document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#lb").hidden=true});Object.values(S.days).forEach(d=>d.items.forEach(x=>{if(!x.id)x.id=uid()}));setSync();addEventListener("online",()=>flush().then(gPull));flush().then(gPull);addEventListener("visibilitychange",()=>{if(!document.hidden)flush().then(gPull)});if(!S.meta.man)S.meta.shift=autoShift();$("#m-tgl").value=date;$("#d-bulan").value=date.slice(0,7);$("#m-shift").selectedIndex=S.meta.shift;$("#m-nama").value=S.meta.nama;$("#m-regu").value=S.meta.regu;
+function init(){["#f-foto","#f-galeri"].forEach(id=>$(id).addEventListener("change",async e=>{const files=[...e.target.files];e.target.value="";if(files.length>MAXF-FP.length)toast("Maksimal "+MAXF+" foto, sisanya tidak ditambahkan");for(const f of files){if(FP.length>=MAXF)break;try{const u=await shrink(f,$("#f-area").value,id==="#f-galeri");if(FP.length<MAXF){FP.push(u);renderFP()}}catch(x){toast("Foto gagal diproses. Coba pilih ulang.")}}}));renderFP();document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#lb").hidden=true});Object.values(S.days).forEach(d=>d.items.forEach(x=>{if(!x.id)x.id=uid()}));setSync();addEventListener("online",()=>flush().then(gPull));flush().then(gPull);addEventListener("visibilitychange",()=>{if(!document.hidden)flush().then(gPull)});if(!S.meta.man)S.meta.shift=autoShift();$("#m-tgl").value=date;$("#d-bulan").value=date.slice(0,7);$("#m-shift").selectedIndex=S.meta.shift;$("#m-nama").value=S.meta.nama;$("#m-regu").value=S.meta.regu;
  $("#subtitle").textContent=fmt(date);
  $("#f-area").innerHTML=AREAS.map(a=>`<option value="${a[0]}">${a[1]}</option>`).join("");
  $("#f-kat").innerHTML='<option value="">Pilih jenis temuan</option>'+KAT.map((k,i)=>`<option value="${i}">${k}</option>`).join("");
@@ -282,7 +283,7 @@ function init(){$("#f-foto").addEventListener("change",async e=>{const f=e.targe
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const D=b.dataset;
  if(D.tab)return setTab(D.tab);
  if(b.id==="theme"){const r=document.documentElement,d=r.dataset.theme==="dark"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);r.dataset.theme=d?"light":"dark";try{localStorage.setItem("temuan-tema",r.dataset.theme)}catch(x){}return}
- if(b.id==="b-foto")return $("#f-foto").click();if(b.id==="lb-x"){$("#lb").hidden=true;return}
+ if(b.id==="b-foto")return $("#f-foto").click();if(b.id==="b-galeri")return $("#f-galeri").click();if(b.id==="lb-x"){$("#lb").hidden=true;return}
  if(D.rmf!==undefined){FP.splice(+D.rmf,1);renderFP();return}
  if(D.ph){const[id,i]=D.ph.split("|");$("#lb-img").src=FOTO[id][+i];$("#lb").hidden=false;$("#lb-x").focus();return}
  if(D.sev!==undefined){sev=+D.sev;segs($("#f-sev"),SEV,sev,"sev");$(`[data-sev="${sev}"]`).focus();return}
