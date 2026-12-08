@@ -243,7 +243,7 @@ function renderLap(){const d=day(),it=d.items,hi=it.filter(x=>x.sev===2).length,
  $("#v-laporan").innerHTML=h}
 function setTab(t){tab=t;document.querySelectorAll(".tab").forEach(b=>b.tabIndex=b.dataset.tab===t?0:-1);$("#v-catat").hidden=t!=="catat";$("#v-laporan").hidden=t!=="laporan";$("#v-sheet").hidden=t!=="sheet";
  document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));if(t==="laporan")renderLap();scrollTo(0,0)}
-function init(){Object.values(S.days).forEach(d=>d.items.forEach(x=>{if(!x.id)x.id=uid()}));$("#g-url").value=URLG;$("#g-code").value=GS_CODE;setSync();addEventListener("online",flush);flush();if(!S.meta.man)S.meta.shift=autoShift();$("#m-tgl").value=date;$("#m-shift").selectedIndex=S.meta.shift;$("#m-nama").value=S.meta.nama;$("#m-regu").value=S.meta.regu;
+function init(){$("#t3").hidden=!!URLG&&location.hash!=="#sheet";Object.values(S.days).forEach(d=>d.items.forEach(x=>{if(!x.id)x.id=uid()}));$("#g-url").value=URLG;$("#g-code").value=GS_CODE;setSync();addEventListener("online",flush);flush();if(!S.meta.man)S.meta.shift=autoShift();$("#m-tgl").value=date;$("#m-shift").selectedIndex=S.meta.shift;$("#m-nama").value=S.meta.nama;$("#m-regu").value=S.meta.regu;
  $("#subtitle").textContent=fmt(date);
  $("#f-area").innerHTML=AREAS.map(a=>`<option value="${a[0]}">${a[1]}</option>`).join("");
  $("#f-kat").innerHTML='<option value="">Pilih jenis temuan</option>'+KAT.map((k,i)=>`<option value="${i}">${k}</option>`).join("");
@@ -273,7 +273,7 @@ document.addEventListener("input",e=>{const t=e.target;
 document.addEventListener("change",e=>{const t=e.target;
  if(t.id==="m-shift"){S.meta.shift=t.selectedIndex;S.meta.man=1;save()}
  else if(t.id==="m-tgl"&&t.value){date=t.value;$("#subtitle").textContent=fmt(date);renderList();if(tab==="laporan")renderLap()}});
-document.addEventListener("keydown",e=>{const t=e.target.closest&&e.target.closest(".tab");if(!t||!["ArrowLeft","ArrowRight"].includes(e.key))return;const T=["catat","laporan","sheet"],n=T[(T.indexOf(t.dataset.tab)+(e.key==="ArrowRight"?1:2))%3];setTab(n);$("#t"+(T.indexOf(n)+1)).focus()});
+document.addEventListener("keydown",e=>{const t=e.target.closest&&e.target.closest(".tab");if(!t||!["ArrowLeft","ArrowRight"].includes(e.key))return;const A=["catat","laporan","sheet"],T=A.filter((x,i)=>!$("#t"+(i+1)).hidden),n=T[(T.indexOf(t.dataset.tab)+(e.key==="ArrowRight"?1:T.length-1))%T.length];setTab(n);$("#t"+(A.indexOf(n)+1)).focus()});
 init();
 </script>
 </body>
