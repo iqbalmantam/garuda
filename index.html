@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
 <meta charset="utf-8">
+<script>try{if(localStorage.getItem("temuan-tema")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Laporan Temuan Security Harian</title>
 <meta name="claude:search" content="Aplikasi laporan temuan dan anomali security harian untuk gudang dan logistik. Petugas mencatat kejadian di lima area (Staging Area Kawasaki, Loading Depan, Registrasi, Lobby, Patroli) beserta tindakan dan status tindak lanjut, lalu menyalin laporan harian. Terang atau gelap, nyaman di ponsel.">
@@ -280,7 +281,7 @@ function init(){$("#f-foto").addEventListener("change",async e=>{const f=e.targe
  $("#f-jam").value=nowT();segs($("#f-sev"),SEV,sev,"sev");segs($("#f-st"),ST,st,"st");renderList();if(tab==="laporan")renderLap()}
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const D=b.dataset;
  if(D.tab)return setTab(D.tab);
- if(b.id==="theme"){const r=document.documentElement,d=r.dataset.theme==="dark"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);r.dataset.theme=d?"light":"dark";return}
+ if(b.id==="theme"){const r=document.documentElement,d=r.dataset.theme==="dark"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);r.dataset.theme=d?"light":"dark";try{localStorage.setItem("temuan-tema",r.dataset.theme)}catch(x){}return}
  if(b.id==="b-foto")return $("#f-foto").click();if(b.id==="lb-x"){$("#lb").hidden=true;return}
  if(D.rmf!==undefined){FP.splice(+D.rmf,1);renderFP();return}
  if(D.ph){const[id,i]=D.ph.split("|");$("#lb-img").src=FOTO[id][+i];$("#lb").hidden=false;$("#lb-x").focus();return}
