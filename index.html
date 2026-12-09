@@ -155,7 +155,9 @@ const KEY="temuan-security-v2";
 const pad=n=>String(n).padStart(2,"0");
 const nowT=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())};
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
-let S={meta:{shift:0,nama:"",regu:""},days:{}},date=today(),tab="catat",sev=1,st=0,armedDel=null;
+const jagaDate=()=>{const d=new Date(Date.now()-8*36e5);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
+const urut=j=>(j<"08:00"?"1":"0")+j;
+let manual=false,jaga=jagaDate(),S={meta:{shift:0,nama:"",regu:""},days:{}},date=jaga,tab="catat",sev=1,st=0,armedDel=null;
 let DB=null,FOTO={},FP=[];const MAXF=3;
 function dbOpen(){return new Promise(res=>{try{const r=indexedDB.open("temuan-foto",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");
  r.onsuccess=()=>{DB=r.result;const c=DB.transaction("f").objectStore("f").openCursor();c.onsuccess=()=>{const u=c.result;if(u){FOTO[u.key]=u.value;u.continue()}else res()};c.onerror=()=>res()};r.onerror=()=>res()}catch(e){res()}})}
@@ -200,7 +202,7 @@ function openRows(){const m=new Map((S.open||[]).map(r=>[r.id,r])),loc=localRows
  Q.forEach(o=>{if(o.action==="delete")m.delete(o.id)});
  return [...m.values()].filter(r=>r.status===ST[1]).sort((a,b)=>(a.tanggal+a.jam).localeCompare(b.tanggal+b.jam))}
 async function gOpen(){try{const j=await gGet({mode:"terbuka"});if(V2){S.open=j.items;save()}}catch(e){}renderOpen()}
-const umur=t=>Math.max(0,Math.round((new Date(today()+"T00:00")-new Date(t+"T00:00"))/864e5));
+const umur=t=>Math.max(0,Math.round((new Date(jagaDate()+"T00:00")-new Date(t+"T00:00"))/864e5));
 const NOTE=()=>V2===false?`<div class="card note">Skrip Apps Script belum diperbarui, jadi yang tampil hanya data di perangkat ini.</div>`:"";
 function renderOpen(){const o=openRows(),n=$("#n-open");n.textContent=o.length;n.hidden=!o.length;if(tab!=="tunda")return;
  $("#v-tunda").innerHTML=NOTE()+`<div class="card"><h2>Belum ditindaklanjuti</h2><p class="hint">Semua tanggal dan perangkat, yang paling lama di atas.</p>`+(o.length?o.map(r=>{const u=umur(r.tanggal);
@@ -223,10 +225,10 @@ async function loadDash(){const b=$("#d-bulan").value;if(!b)return;const el=$("#
   return `<div class="card"><h3>${judul}</h3>`+c.sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div class="bar"><div><span>${esc(k)}</span><b>${n}</b></div><i style="--w:${n/max*100}%" aria-hidden="true"></i></div>`).join("")+`</div>`};
  const st4=[["Total temuan",ada.length],["Belum selesai",ada.filter(r=>r.status===ST[1]).length],["Risiko tinggi",ada.filter(r=>r.risiko===SEV[2]).length],["Dibatalkan",rows.filter(r=>r.batal&&r.jenis!=="NIHIL").length]];
  el.innerHTML=lokal+`<div class="card"><div class="stats">${st4.map(([l,n])=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("")}</div></div>`+
-  (ada.length?bars("Per area",AREAS.map(a=>a[1]),r=>r.area)+bars("Per jenis temuan",KAT,r=>r.jenis)+bars("Per shift",SHIFTS,r=>SHIFTS[shiftIdx(r.shift)])+`<button class="btn full" type="button" data-pdf="bulan">Buat PDF bulan ini</button>`:`<div class="card empty">Belum ada temuan pada ${bulanNama(b)}.</div>`)}
+  (ada.length?bars("Per area",AREAS.map(a=>a[1]),r=>r.area)+bars("Per jenis temuan",KAT,r=>r.jenis)+bars("Per shift",SHIFTS,r=>SHIFTS[shiftIdx(r.shift)])+`<button class="btn full" type="button" data-pdf="bulan">Buat PDF bulan ini</button>`:`<div class="card empty">Belum ada temuan pada ${bulanNama(b)}. Konfirmasi nihil tercatat: ${rows.filter(r=>!r.batal&&r.jenis==="NIHIL").length}.</div>`)}
 async function buatPdf(mode,btn){const label=btn.textContent;btn.disabled=true;btn.textContent="Menyiapkan foto...";
  const bulan=mode==="bulan",b=$("#d-bulan").value,d=day();
- const rows=(bulan?DASH:d.items.map(x=>({...rowOf(date,x),foto:x.fl||""}))).slice().sort((a,c)=>(a.tanggal+a.jam).localeCompare(c.tanggal+c.jam));
+ const rows=(bulan?DASH:d.items.map(x=>({...rowOf(date,x),foto:x.fl||""}))).slice().sort((a,c)=>(a.tanggal+urut(a.jam)).localeCompare(c.tanggal+urut(c.jam)));
  let gagal=0;const foto={};
  for(const r of rows){let f=FOTO[r.id]||[];if(!f.length&&r.foto){try{f=(await gGet({mode:"foto",id:r.id})).foto||[]}catch(e){}if(!f.length)gagal++}foto[r.id]=f}
  const item=r=>`<div class="p-item"><b>${bulan?esc(r.tanggal)+" ":""}${esc(r.jam)} | ${esc(r.jenis)} | Risiko ${esc(String(r.risiko).toLowerCase())} | ${esc(r.status)}</b><p>${esc(r.uraian)}</p>${r.tindakan?`<p>Tindakan: ${esc(r.tindakan)}</p>`:""}<p>Petugas: ${esc(r.petugas||"-")} (${esc(r.shift)})</p>${foto[r.id].length?`<div class="p-foto">${foto[r.id].map(u=>`<img src="${esc(u)}" alt="Foto bukti">`).join("")}</div>`:""}</div>`;
@@ -252,17 +254,17 @@ function entryHtml(x,k,del){const cls=x.sev===2?"t":x.sev===1?"s":"";
  return `<div class="entry"><div class="row"><b>${esc(x.jam)}</b><span class="pill ${cls}">Risiko ${SEV[x.sev].toLowerCase()}</span><span class="pill ${x.st?"s":"ok"}">${ST[x.st]}</span></div>
  <p>${del?`<b>${esc(aname(x.area))}</b>: `:"<b>"+esc(KAT[x.kat])+"</b>"}${del?esc(KAT[x.kat]):""}</p><p>${esc(x.uraian)}</p>${x.tindak?`<p class="sub">Tindakan: ${esc(x.tindak)}</p>`:""}${fotoHtml(x)}
  ${del?`<div class="row" style="margin-top:8px"><button class="btn alt" type="button" data-tog="${k}">${x.st?"Tandai sudah ditangani":"Tandai perlu tindak lanjut"}</button><button class="btn ${armedDel===k?"warn":"alt"}" type="button" data-del="${k}" aria-label="Batalkan temuan jam ${esc(x.jam)}">${armedDel===k?"Yakin batalkan?":"Batalkan"}</button></div>`:""}</div>`}
-function renderList(){renderOpen();const it=day().items;$("#n-count").textContent=it.length?it.length+" temuan":"";
- $("#list").innerHTML=it.length?it.map((x,k)=>entryHtml(x,k,true)).join(""):`<div class="empty">Belum ada temuan pada tanggal ini. Jika tidak ada kejadian, tandai nihil di tab Laporan harian.</div>`}
+function renderList(){renderOpen();const it=day().items,nh=AREAS.filter(a=>day().nihil[a[0]]&&!it.some(x=>x.area===a[0]));$("#n-count").textContent=it.length?it.length+" temuan":"";
+ $("#list").innerHTML=it.length?it.map((x,k)=>entryHtml(x,k,true)).join(""):`<div class="empty">${nh.length?`Nihil sudah dikonfirmasi untuk ${nh.length===AREAS.length?"semua area":nh.map(a=>a[1]).join(", ")}.`:"Belum ada temuan pada tanggal ini. Jika tidak ada kejadian, tandai nihil di tab Laporan."}</div>`}
 function reportText(){const d=day(),m=S.meta;const L=["GARUDA UTAMA PERSADA","LAPORAN TEMUAN SECURITY HARIAN",fmt(date),"Shift: "+["Jaga Pagi (08.00–20.00)","Jaga Malam (20.00–08.00)"][m.shift],"Petugas: "+(m.nama||"-")+(m.regu?" (Regu "+m.regu+")":""),""];
  AREAS.forEach(([id,n])=>{const its=d.items.filter(x=>x.area===id);L.push(n.toUpperCase());
   if(!its.length)L.push(d.nihil[id]?"Nihil, tidak ada temuan.":"Belum dikonfirmasi.");
-  its.sort((a,b)=>a.jam.localeCompare(b.jam)).forEach((x,k)=>L.push(`${k+1}. ${x.jam} [${SEV[x.sev]}] ${KAT[x.kat]}\n   ${x.uraian}`+(x.tindak?`\n   Tindakan: ${x.tindak}`:"")+`\n   Status: ${ST[x.st]}`+(x.fl?"\n   Foto: "+x.fl.split("\n").join(", "):(FOTO[x.id]||[]).length?"\n   Foto: "+FOTO[x.id].length+" lampiran":"")));L.push("")});
+  its.sort((a,b)=>urut(a.jam).localeCompare(urut(b.jam))).forEach((x,k)=>L.push(`${k+1}. ${x.jam} [${SEV[x.sev]}] ${KAT[x.kat]}\n   ${x.uraian}`+(x.tindak?`\n   Tindakan: ${x.tindak}`:"")+`\n   Status: ${ST[x.st]}`+(x.fl?"\n   Foto: "+x.fl.split("\n").join(", "):(FOTO[x.id]||[]).length?"\n   Foto: "+FOTO[x.id].length+" lampiran":"")));L.push("")});
  const pv=openRows().filter(r=>r.tanggal<date);if(pv.length){L.push("TINDAK LANJUT DARI HARI SEBELUMNYA");pv.forEach(r=>L.push(`- ${r.tanggal} ${r.area}: ${r.uraian}`))}
  return L.join("\n").trim()}
 function renderLap(){const d=day(),it=d.items,hi=it.filter(x=>x.sev===2).length,tl=it.filter(x=>x.st===1).length,nh=AREAS.filter(a=>d.nihil[a[0]]&&!it.some(x=>x.area===a[0])).length;
  let h=`<div class="card"><div class="stats"><div class="stat"><b>${it.length}</b><span>Total temuan</span></div><div class="stat"><b>${hi}</b><span>Risiko tinggi</span></div><div class="stat"><b>${tl}</b><span>Perlu tindak lanjut</span></div><div class="stat"><b>${nh}</b><span>Area nihil</span></div></div></div>`;
- AREAS.forEach(([id,n])=>{const its=it.filter(x=>x.area===id).sort((a,b)=>a.jam.localeCompare(b.jam));
+ AREAS.forEach(([id,n])=>{const its=it.filter(x=>x.area===id).sort((a,b)=>urut(a.jam).localeCompare(urut(b.jam)));
   h+=`<div class="card"><div class="areahead"><h3>${n}</h3>`+(its.length?`<span class="pill t">${its.length} temuan</span>`:d.nihil[id]?`<span class="pill ok">Nihil</span>`:`<span class="pill">Belum dikonfirmasi</span>`)+`</div>`;
   if(its.length)h+=its.map(x=>entryHtml(x,0,false)).join("");
   else h+=`<div class="row" style="margin-top:8px"><span class="sub" style="flex:1">${d.nihil[id]?"Tidak ada temuan sepanjang shift.":"Tandai nihil jika tidak ada kejadian di area ini."}</span><button class="btn alt" type="button" data-nihil="${id}" aria-pressed="${!!d.nihil[id]}">${d.nihil[id]?"Batalkan nihil":"Tandai nihil"}</button></div>`;
@@ -275,7 +277,9 @@ function renderLap(){const d=day(),it=d.items,hi=it.filter(x=>x.sev===2).length,
 function setTab(t){tab=t;document.querySelectorAll(".tab").forEach(b=>{const on=b.dataset.tab===t;b.tabIndex=on?0:-1;b.setAttribute("aria-selected",on)});
  ["catat","laporan","tunda","dash"].forEach(v=>$("#v-"+v).hidden=v!==t);
  if(t==="laporan")renderLap();if(t==="tunda"){renderOpen();flush().then(gOpen)}if(t==="dash")loadDash();scrollTo(0,0)}
-function init(){["#f-foto","#f-galeri"].forEach(id=>$(id).addEventListener("change",async e=>{const files=[...e.target.files];e.target.value="";if(files.length>MAXF-FP.length)toast("Maksimal "+MAXF+" foto, sisanya tidak ditambahkan");for(const f of files){if(FP.length>=MAXF)break;try{const u=await shrink(f,$("#f-area").value,id==="#f-galeri");if(FP.length<MAXF){FP.push(u);renderFP()}}catch(x){toast("Foto gagal diproses. Coba pilih ulang.")}}}));renderFP();document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#lb").hidden=true});Object.values(S.days).forEach(d=>d.items.forEach(x=>{if(!x.id)x.id=uid()}));setSync();addEventListener("online",()=>flush().then(gPull));flush().then(gPull);addEventListener("visibilitychange",()=>{if(!document.hidden)flush().then(gPull)});if(!S.meta.man)S.meta.shift=autoShift();$("#m-tgl").value=date;$("#d-bulan").value=date.slice(0,7);$("#m-shift").selectedIndex=S.meta.shift;$("#m-nama").value=S.meta.nama;$("#m-regu").value=S.meta.regu;
+function gantiJaga(){const j=jagaDate();if(j===jaga)return;jaga=j;S.meta.man=0;S.meta.shift=autoShift();$("#m-shift").selectedIndex=S.meta.shift;save();
+ if(manual)return;date=j;$("#m-tgl").value=date;$("#d-bulan").value=date.slice(0,7);$("#subtitle").textContent=fmt(date);renderList();if(tab==="laporan")renderLap();gPull()}
+function init(){["#f-foto","#f-galeri"].forEach(id=>$(id).addEventListener("change",async e=>{const files=[...e.target.files];e.target.value="";if(files.length>MAXF-FP.length)toast("Maksimal "+MAXF+" foto, sisanya tidak ditambahkan");for(const f of files){if(FP.length>=MAXF)break;try{const u=await shrink(f,$("#f-area").value,id==="#f-galeri");if(FP.length<MAXF){FP.push(u);renderFP()}}catch(x){toast("Foto gagal diproses. Coba pilih ulang.")}}}));renderFP();document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#lb").hidden=true});Object.values(S.days).forEach(d=>d.items.forEach(x=>{if(!x.id)x.id=uid()}));setSync();addEventListener("online",()=>flush().then(gPull));flush().then(gPull);addEventListener("visibilitychange",()=>{if(!document.hidden){gantiJaga();flush().then(gPull)}});setInterval(gantiJaga,60000);if(!S.meta.man)S.meta.shift=autoShift();$("#m-tgl").value=date;$("#d-bulan").value=date.slice(0,7);$("#m-shift").selectedIndex=S.meta.shift;$("#m-nama").value=S.meta.nama;$("#m-regu").value=S.meta.regu;
  $("#subtitle").textContent=fmt(date);
  $("#f-area").innerHTML=AREAS.map(a=>`<option value="${a[0]}">${a[1]}</option>`).join("");
  $("#f-kat").innerHTML='<option value="">Pilih jenis temuan</option>'+KAT.map((k,i)=>`<option value="${i}">${k}</option>`).join("");
@@ -305,7 +309,7 @@ document.addEventListener("input",e=>{const t=e.target;
 document.addEventListener("change",e=>{const t=e.target;
  if(t.id==="m-shift"){S.meta.shift=t.selectedIndex;S.meta.man=1;save()}
  else if(t.id==="d-bulan")loadDash();
- else if(t.id==="m-tgl"&&t.value){date=t.value;$("#subtitle").textContent=fmt(date);renderList();if(tab==="laporan")renderLap();gPull()}});
+ else if(t.id==="m-tgl"&&t.value){date=t.value;manual=date!==jagaDate();$("#subtitle").textContent=fmt(date);renderList();if(tab==="laporan")renderLap();gPull()}});
 document.addEventListener("keydown",e=>{const t=e.target.closest&&e.target.closest(".tab");if(!t||!["ArrowLeft","ArrowRight"].includes(e.key))return;const A=["catat","laporan","tunda","dash"],T=A.filter((x,i)=>!$("#t"+(i+1)).hidden),n=T[(T.indexOf(t.dataset.tab)+(e.key==="ArrowRight"?1:T.length-1))%T.length];setTab(n);$("#t"+(A.indexOf(n)+1)).focus()});
 dbOpen().then(init);
 </script>
