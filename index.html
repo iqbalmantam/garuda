@@ -216,18 +216,25 @@ function selesai(id){if(!adaNama())return;const r=openRows().find(x=>x.id===id);
  const{foto,batal:_,action,...x}=r;queue({...x,action:"upsert",tindakan,status:ST[0]});
  (S.days[r.tanggal]?.items||[]).forEach(i=>{if(i.id===id){i.st=0;i.tindak=tindakan}});
  if(S.open)S.open=S.open.filter(i=>i.id!==id);save();renderList();renderOpen();toast("Ditandai sudah ditangani")}
-let DASH=[];
+let DASH=[],AKT=[];
+function aktivitas(rows){const m=new Map();rows.forEach(r=>{const nh=r.jenis==="NIHIL";if(r.batal&&nh)return;
+  const sh=SHIFTS[shiftIdx(r.shift)],nama=String(r.petugas||"").trim()||"Tanpa nama",k=[r.tanggal,sh,nama.toLowerCase()].join("|");
+  const a=m.get(k)||{tanggal:r.tanggal,shift:sh,nama,regu:r.regu||"",temuan:0,batal:0,nihil:[]};m.set(k,a);
+  if(r.batal)a.batal++;else if(nh)a.nihil.push(r.area);else a.temuan++});
+ return [...m.values()].sort((a,b)=>(b.tanggal+(b.shift===SHIFTS[1]?1:0)).localeCompare(a.tanggal+(a.shift===SHIFTS[1]?1:0)))}
+const ringkas=a=>[a.temuan?a.temuan+" temuan":"",a.nihil.length?(a.nihil.length===AREAS.length?"Nihil semua area":"Nihil: "+a.nihil.join(", ")):"",a.batal?a.batal+" dibatalkan":""].filter(Boolean).join(". ");
 const bulanNama=b=>new Date(b+"-01T00:00").toLocaleDateString("id-ID",{month:"long",year:"numeric"});
 async function loadDash(diam){const b=$("#d-bulan").value;if(!b)return;if(!diam)put("#d-isi",`<div class="card empty">Memuat data...</div>`);
  let rows,lokal="";await flush();
  try{const j=await gGet({mode:"bulan",bulan:b});if(!V2)throw 0;rows=j.items}catch(e){rows=localRows().filter(r=>r.tanggal.startsWith(b));lokal=NOTE()||`<div class="card note">Tidak terhubung. Yang tampil hanya data di perangkat ini.</div>`}
  if($("#d-bulan").value!==b)return;
- const ada=rows.filter(r=>!r.batal&&r.jenis!=="NIHIL");DASH=ada;
+ const ada=rows.filter(r=>!r.batal&&r.jenis!=="NIHIL");DASH=ada;AKT=aktivitas(rows);
+ const akt=AKT.length?`<div class="card"><h3>Aktivitas jaga</h3>${AKT.map(a=>`<div class="entry"><div class="row between"><b>${esc(a.nama)}${a.regu?" (Regu "+esc(a.regu)+")":""}</b><span class="pill ${a.temuan?"s":a.nihil.length?"ok":""}">${a.temuan?a.temuan+" temuan":a.nihil.length?"Nihil":"Dibatalkan"}</span></div><p class="sub">${esc(fmt(a.tanggal))}, ${a.shift}</p><p>${esc(ringkas(a))}</p></div>`).join("")}</div>`:"";
  const bars=(judul,keys,get)=>{const c=keys.map(k=>[k,ada.filter(r=>get(r)===k).length]),max=Math.max(1,...c.map(x=>x[1]));
   return `<div class="card"><h3>${judul}</h3>`+c.sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div class="bar"><div><span>${esc(k)}</span><b>${n}</b></div><i style="--w:${n/max*100}%" aria-hidden="true"></i></div>`).join("")+`</div>`};
  const st4=[["Total temuan",ada.length],["Belum selesai",ada.filter(r=>r.status===ST[1]).length],["Risiko tinggi",ada.filter(r=>r.risiko===SEV[2]).length],["Dibatalkan",rows.filter(r=>r.batal&&r.jenis!=="NIHIL").length]];
  put("#d-isi",lokal+`<div class="card"><div class="stats">${st4.map(([l,n])=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("")}</div></div>`+
-  (ada.length?bars("Per area",AREAS.map(a=>a[1]),r=>r.area)+bars("Per jenis temuan",KAT,r=>r.jenis)+bars("Per shift",SHIFTS,r=>SHIFTS[shiftIdx(r.shift)])+`<button class="btn full" type="button" data-pdf="bulan">Buat PDF bulan ini</button>`:`<div class="card empty">Belum ada temuan pada ${bulanNama(b)}. Konfirmasi nihil tercatat: ${rows.filter(r=>!r.batal&&r.jenis==="NIHIL").length}.</div>`))}
+  akt+(ada.length?bars("Per area",AREAS.map(a=>a[1]),r=>r.area)+bars("Per jenis temuan",KAT,r=>r.jenis)+bars("Per shift",SHIFTS,r=>SHIFTS[shiftIdx(r.shift)]):`<div class="card">Belum ada temuan pada ${bulanNama(b)}.</div>`)+(AKT.length?`<button class="btn full" type="button" data-pdf="bulan">Buat PDF bulan ini</button>`:""))}
 async function buatPdf(mode,btn){const label=btn.textContent;btn.disabled=true;btn.textContent="Menyiapkan foto...";
  const bulan=mode==="bulan",b=$("#d-bulan").value,d=day();
  const rows=(bulan?DASH:d.items.map(x=>({...rowOf(date,x),foto:x.fl||""}))).slice().sort((a,c)=>(a.tanggal+urut(a.jam)).localeCompare(c.tanggal+urut(c.jam)));
@@ -238,6 +245,7 @@ async function buatPdf(mode,btn){const label=btn.textContent;btn.disabled=true;b
  $("#print").innerHTML=`<div class="p-head"><img src="${$(".logo").src}" alt=""><div><h1>Laporan Temuan Security</h1><div>Garuda Utama Persada | ${periode}</div></div></div>
  <table><tr><td>Total temuan</td><td>${rows.length}</td><td>Risiko tinggi</td><td>${rows.filter(r=>r.risiko===SEV[2]).length}</td><td>Belum selesai</td><td>${rows.filter(r=>r.status===ST[1]).length}</td></tr></table>`+
  (gagal?`<p>Catatan: foto pada ${gagal} temuan tidak dapat dimuat.</p>`:"")+
+ (bulan&&AKT.length?`<h2>Aktivitas jaga</h2>`+AKT.map(a=>`<div class="p-item"><b>${a.tanggal} | ${a.shift} | ${esc(a.nama)}${a.regu?" (Regu "+esc(a.regu)+")":""}</b><p>${esc(ringkas(a))}</p></div>`).join(""):"")+
  AREAS.map(([id,n])=>{const a=rows.filter(r=>r.area===n);return `<h2>${n} (${a.length})</h2>`+(a.length?a.map(item).join(""):`<div class="p-item">${bulan?"Tidak ada temuan.":d.nihil[id]?"Nihil, tidak ada temuan.":"Belum dikonfirmasi."}</div>`)}).join("");
  await Promise.all([...document.querySelectorAll("#print img")].map(i=>i.decode().catch(()=>{})));
  const judul=document.title;document.title="Laporan Security "+(bulan?b:date);btn.disabled=false;btn.textContent=label;window.print();setTimeout(()=>document.title=judul,1000)}
