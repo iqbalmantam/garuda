@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <script>try{if(localStorage.getItem("temuan-tema")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16212C">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Garuda">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Laporan Temuan Security Harian</title>
 <meta name="claude:search" content="Aplikasi laporan temuan dan anomali security harian untuk gudang dan logistik. Petugas mencatat kejadian di lima area (Staging Area Kawasaki, Loading Depan, Registrasi, Lobby, Patroli) beserta tindakan dan status tindak lanjut, lalu menyalin laporan harian. Terang atau gelap, nyaman di ponsel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -77,6 +85,21 @@ textarea.code{min-height:210px;font:13px/1.45 ui-monospace,Menlo,Consolas,monosp
 .hint{font-size:14px;color:var(--mute);margin:8px 0 0}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;font-weight:500}
 [hidden]{display:none!important}
+.pwa{display:flex;align-items:center;gap:12px;border-color:var(--amber)}.pwa img{width:48px;height:48px;border-radius:12px;flex:none}.pwa p{margin:0;flex:1;font-size:14px}.pwa b{display:block;font-size:16px}.pwa .x{min-width:44px;padding:8px}
+html{-webkit-text-size-adjust:100%;overscroll-behavior-y:none}button,.tab,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+input,select,textarea{font-size:16px}
+@media (max-width:640px){
+ .head{padding:10px 14px}.logo{height:48px}.brand{gap:10px}h1{font-size:20px}.sub{font-size:13px}
+ .wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+ .tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;max-width:none;margin:0;padding:0 4px env(safe-area-inset-bottom,0px);background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+ .tab{min-height:56px;border-bottom:0;border-top:4px solid transparent;font-size:14px;padding:0 2px}
+ .tab[aria-selected="true"]{border-top-color:var(--amber)}
+ .toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+ .card{padding:14px}
+ .pwa{flex-wrap:wrap;gap:8px 10px}.pwa img{width:40px;height:40px}.pwa p{flex:1 1 calc(100% - 60px)}.pwa #pwa-go{flex:1}
+ .tab{font-size:13px}
+}
+@media (display-mode:standalone){.pwa{display:none!important}}
 @media (max-width:420px){.logo{height:60px}.stats{grid-template-columns:repeat(2,1fr)}h1{font-size:22px}.grid{grid-template-columns:1fr}}
 .tab{padding:0 2px;white-space:nowrap;font-size:15px}.tab .n{display:inline-block;min-width:20px;margin-left:4px;padding:0 6px;border-radius:999px;background:var(--bad-bg);color:var(--bad);font-size:12px;line-height:20px}
 .age{font-family:"Barlow Semi Condensed",sans-serif;font-size:20px;font-weight:700}.age.old{color:var(--bad)}
@@ -107,6 +130,7 @@ textarea.code{min-height:210px;font:13px/1.45 ui-monospace,Menlo,Consolas,monosp
   </div>
 </header>
 <main class="wrap">
+  <div class="card pwa noprint" id="pwa" hidden><img src="icon-192.png" alt=""><p><b>Pasang di layar utama</b><span id="pwa-t">Buka lebih cepat, tanpa mengetik alamat.</span></p><button class="btn" type="button" id="pwa-go">Pasang</button><button class="btn alt x" type="button" id="pwa-x" aria-label="Tutup">&times;</button></div>
   <section id="v-catat" aria-labelledby="t1">
     <div class="card">
       <div class="grid meta">
@@ -305,7 +329,21 @@ function gantiJaga(){const j=jagaDate();if(j===jaga)return;jaga=j;S.meta.man=0;S
  if(manual)return;date=j;$("#m-tgl").value=date;$("#d-bulan").value=date.slice(0,7);$("#subtitle").textContent=fmt(date);renderList();if(tab==="laporan")renderLap();gPull()}
 let sibuk=false;
 async function autoSync(){if(sibuk||document.hidden)return;sibuk=true;try{gantiJaga();await flush();await gPull();if(tab==="dash")await loadDash(true)}finally{sibuk=false}}
-function init(){["#f-foto","#f-galeri"].forEach(id=>$(id).addEventListener("change",async e=>{const files=[...e.target.files];e.target.value="";if(files.length>MAXF-FP.length)toast("Maksimal "+MAXF+" foto, sisanya tidak ditambahkan");for(const f of files){if(FP.length>=MAXF)break;try{const u=await shrink(f,$("#f-area").value,id==="#f-galeri");if(FP.length<MAXF){FP.push(u);renderFP()}}catch(x){toast("Foto gagal diproses. Coba pilih ulang.")}}}));renderFP();document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#lb").hidden=true});Object.values(S.days).forEach(d=>d.items.forEach(x=>{if(!x.id)x.id=uid()}));setSync();addEventListener("online",()=>flush().then(gPull));flush().then(gPull);addEventListener("visibilitychange",autoSync);setInterval(autoSync,30000);if(!S.meta.man)S.meta.shift=autoShift();$("#m-tgl").value=date;$("#d-bulan").value=date.slice(0,7);$("#m-shift").selectedIndex=S.meta.shift;$("#m-nama").value=S.meta.nama;$("#m-regu").value=S.meta.regu;
+let DEF=null;
+const standalone=()=>matchMedia("(display-mode:standalone)").matches||navigator.standalone===true;
+const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+function pwaInit(){
+ if("serviceWorker"in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
+ let tutup=0;try{tutup=+localStorage.getItem("temuan-pwa-tutup")||0}catch(e){}
+ const tampil=()=>{if(!standalone()&&Date.now()-tutup>7*864e5)$("#pwa").hidden=false};
+ addEventListener("beforeinstallprompt",e=>{e.preventDefault();DEF=e;tampil()});
+ addEventListener("appinstalled",()=>{$("#pwa").hidden=true;toast("Aplikasi terpasang")});
+ if(IOS)$("#pwa-t").textContent="Ketuk tombol Bagikan di Safari, lalu pilih Tambah ke Layar Utama.";
+ if(IOS||/^https?:/.test(location.protocol))setTimeout(()=>{if(!DEF&&/^https?:/.test(location.protocol))tampil()},1500);
+ $("#pwa-go").onclick=async()=>{if(DEF){DEF.prompt();await DEF.userChoice.catch(()=>{});DEF=null;$("#pwa").hidden=true}
+  else toast(IOS?"Safari: ketuk Bagikan, lalu Tambah ke Layar Utama":"Buka menu browser, lalu pilih Instal aplikasi atau Tambahkan ke layar utama")};
+ $("#pwa-x").onclick=()=>{$("#pwa").hidden=true;try{localStorage.setItem("temuan-pwa-tutup",Date.now())}catch(e){}}}
+function init(){pwaInit();["#f-foto","#f-galeri"].forEach(id=>$(id).addEventListener("change",async e=>{const files=[...e.target.files];e.target.value="";if(files.length>MAXF-FP.length)toast("Maksimal "+MAXF+" foto, sisanya tidak ditambahkan");for(const f of files){if(FP.length>=MAXF)break;try{const u=await shrink(f,$("#f-area").value,id==="#f-galeri");if(FP.length<MAXF){FP.push(u);renderFP()}}catch(x){toast("Foto gagal diproses. Coba pilih ulang.")}}}));renderFP();document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#lb").hidden=true});Object.values(S.days).forEach(d=>d.items.forEach(x=>{if(!x.id)x.id=uid()}));setSync();addEventListener("online",()=>flush().then(gPull));flush().then(gPull);addEventListener("visibilitychange",autoSync);setInterval(autoSync,30000);if(!S.meta.man)S.meta.shift=autoShift();$("#m-tgl").value=date;$("#d-bulan").value=date.slice(0,7);$("#m-shift").selectedIndex=S.meta.shift;$("#m-nama").value=S.meta.nama;$("#m-regu").value=S.meta.regu;
  $("#subtitle").textContent=fmt(date);
  $("#f-area").innerHTML=AREAS.map(a=>`<option value="${a[0]}">${a[1]}</option>`).join("");
  $("#f-kat").innerHTML='<option value="">Pilih jenis temuan</option>'+KAT.map((k,i)=>`<option value="${i}">${k}</option>`).join("");
