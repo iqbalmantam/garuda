@@ -112,6 +112,18 @@ header .btn.alt{color:#fff;border-color:#40505E}
 @keyframes cek{to{stroke-dashoffset:0}}
 @keyframes baru{from{box-shadow:0 0 0 3px var(--amber)}to{box-shadow:0 0 0 3px transparent}}
 .toast{display:flex;align-items:center;gap:8px}.toast svg{width:18px;height:18px;flex:none;color:#5FD39B}
+.stat.link{border:0;font:inherit;color:inherit;cursor:pointer;width:100%;position:relative;border:1px solid var(--line)}
+.stat.link::after{content:"";position:absolute;right:10px;top:10px;width:8px;height:8px;border-right:2px solid var(--mute);border-top:2px solid var(--mute);rotate:45deg}
+.stat.link:hover{border-color:var(--ink)}.stat.link.bad{border-color:var(--bad)}
+#dlg{width:min(560px,100%);max-height:88vh;margin:auto auto 0;padding:0;border:0;border-radius:16px 16px 0 0;background:var(--bg);color:var(--ink);overflow:hidden}
+#dlg::backdrop{background:rgba(10,18,26,.6)}
+#dlg[open]{display:flex;flex-direction:column}
+.dh{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 16px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+.db{overflow:auto;padding:0 16px 24px;overscroll-behavior:contain}.db .entry{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+.db .entry.hi{border-color:var(--bad);border-left-width:5px}
+@media (min-width:641px){#dlg{margin:auto;border-radius:16px}}
+@media (prefers-reduced-motion:no-preference){#dlg[open]{animation:sheet .25s cubic-bezier(.2,.7,.2,1)}}
+@keyframes sheet{from{translate:0 40px;opacity:0}to{translate:0 0;opacity:1}}
 .pwa{display:flex;align-items:center;gap:12px;border-color:var(--amber)}.pwa img{width:48px;height:48px;border-radius:12px;flex:none}.pwa p{margin:0;flex:1;font-size:14px}.pwa b{display:block;font-size:16px}.pwa .x{min-width:44px;padding:8px}
 html{-webkit-text-size-adjust:100%;overscroll-behavior-y:none}button,.tab,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 input,select,textarea{font-size:16px}
@@ -202,6 +214,7 @@ input,select,textarea{font-size:16px}
     <div id="d-isi" aria-live="polite"></div>
   </section>
 </main>
+<dialog id="dlg" aria-labelledby="dlg-t"><div class="dh"><div><h2 id="dlg-t">Perlu tindak lanjut</h2><div class="sub" id="dlg-s"></div></div><button class="btn alt icon" type="button" data-close="1" aria-label="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="db" id="dlg-b"></div></dialog>
 <div id="print"></div>
 <div id="lb" role="dialog" aria-modal="true" aria-label="Foto temuan" hidden><img id="lb-img" alt="Foto temuan diperbesar"><button class="btn" type="button" id="lb-x">Tutup</button></div>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -274,6 +287,7 @@ function selesai(id){if(!adaNama())return;const r=openRows().find(x=>x.id===id);
  const tindakan=(r.tindakan?r.tindakan+"\n":"")+"Diselesaikan oleh "+S.meta.nama.trim()+", "+today()+" "+nowT();
  const{foto,batal:_,action,...x}=r;queue({...x,action:"upsert",tindakan,status:ST[0]});
  (S.days[r.tanggal]?.items||[]).forEach(i=>{if(i.id===id){i.st=0;i.tindak=tindakan}});
+ DASH.forEach(i=>{if(i.id===id){i.status=ST[0];i.tindakan=tindakan}});
  if(S.open)S.open=S.open.filter(i=>i.id!==id);save();renderList();renderOpen();toast("Ditandai sudah ditangani")}
 let DASH=[],AKT=[];
 function aktivitas(rows){const m=new Map();rows.forEach(r=>{const nh=r.jenis==="NIHIL";if(r.batal&&nh)return;
@@ -300,7 +314,7 @@ async function loadDash(diam){const b=$("#d-bulan").value;if(!b)return;if(!diam)
  BATAL=rows.filter(r=>r.batal&&r.jenis!=="NIHIL");
  const kartuBatal=BATAL.length&&!lokal?`<div class="card"><h3>Temuan dibatalkan</h3>${BATAL.map(r=>`<div class="entry"><p><b>${esc(r.area)}</b>: ${esc(r.uraian)}</p><p class="sub">${esc(fmt(r.tanggal))}, ${esc(r.jam)}. Dicatat ${esc(r.petugas||"-")}${r.oleh?", dibatalkan "+esc(r.oleh):""}</p>${SV>=3?`<div class="row" style="margin-top:8px"><button class="btn warn" type="button" data-purge="${esc(r.id)}">Hapus permanen</button></div>`:""}</div>`).join("")}${SV>=3?"":`<p class="hint">Perbarui Apps Script untuk mengaktifkan hapus permanen.</p>`}</div>`:"";
  const st4=[["Total temuan",ada.length],["Risiko tinggi",ada.filter(r=>r.risiko===SEV[2]).length],["Perlu tindak lanjut",ada.filter(r=>r.status===ST[1]).length],["Area nihil",rows.filter(r=>!r.batal&&r.jenis==="NIHIL"&&!ada.some(x=>x.tanggal===r.tanggal&&x.area===r.area)).length]];
- put("#d-isi",lokal+`<div class="card"><div class="stats">${st4.map(([l,n])=>`<div class="stat${l==="Risiko tinggi"&&n?" bad":""}"><b>${n}</b><span>${l}</span></div>`).join("")}</div></div>`+(ada.length?trendHtml(ada,b):"")+
+ put("#d-isi",lokal+`<div class="card"><div class="stats">${st4.map(([l,n])=>l==="Perlu tindak lanjut"?statTl(n,"dash"):`<div class="stat${l==="Risiko tinggi"&&n?" bad":""}"><b>${n}</b><span>${l}</span></div>`).join("")}</div></div>`+(ada.length?trendHtml(ada,b):"")+
   akt+(ada.length?bars("Per area",AREAS.map(a=>a[1]),r=>r.area)+bars("Per jenis temuan",KAT,r=>r.jenis)+bars("Per shift",SHIFTS,r=>SHIFTS[shiftIdx(r.shift)]):`<div class="card">Belum ada temuan pada ${bulanNama(b)}.</div>`)+(AKT.length?`<button class="btn full" type="button" data-pdf="bulan">Buat PDF bulan ini</button>`:"")+kartuBatal)}
 async function hapusPermanen(id,btn){if(!adaNama())return;
  const pin=prompt("Hapus permanen tidak bisa dikembalikan. Masukkan PIN admin:");if(!pin)return;btn.disabled=true;
@@ -354,7 +368,7 @@ function reportText(){const{k,area,jaga}=isiLap();const L=["GARUDA UTAMA PERSADA
 function renderLap(){const{k,d,area,jaga}=isiLap(),it=d.items;
  let h=`<div class="card"><label for="l-tgl">Tanggal laporan</label><div class="row" style="flex-wrap:nowrap"><button class="btn alt icon" type="button" data-geser="-1" aria-label="Tanggal sebelumnya">&lsaquo;</button><input id="l-tgl" type="date" value="${k}"><button class="btn alt icon" type="button" data-geser="1" aria-label="Tanggal berikutnya">&rsaquo;</button></div>${jaga.length?`<p class="hint">${jaga.map(esc).join("<br>")}</p>`:""}</div>`;
  if(!area.length)h+=`<div class="card">Belum ada laporan pada ${fmt(k)}.</div>`;
- else{h+=`<div class="card"><div class="stats"><div class="stat"><b>${it.length}</b><span>Total temuan</span></div><div class="stat${it.some(x=>x.sev===2)?" bad":""}"><b>${it.filter(x=>x.sev===2).length}</b><span>Risiko tinggi</span></div><div class="stat"><b>${it.filter(x=>x.st===1).length}</b><span>Perlu tindak lanjut</span></div><div class="stat"><b>${area.filter(a=>!a.its.length).length}</b><span>Area nihil</span></div></div></div>`;
+ else{h+=`<div class="card"><div class="stats"><div class="stat"><b>${it.length}</b><span>Total temuan</span></div><div class="stat${it.some(x=>x.sev===2)?" bad":""}"><b>${it.filter(x=>x.sev===2).length}</b><span>Risiko tinggi</span></div>${statTl(it.filter(x=>x.st===1).length,"lap")}<div class="stat"><b>${area.filter(a=>!a.its.length).length}</b><span>Area nihil</span></div></div></div>`;
   area.forEach(a=>{h+=`<div class="card"><div class="areahead"><h3>${a.n}</h3>${a.its.length?`<span class="pill t">${a.its.length} temuan</span>`:`<span class="pill ok">Nihil</span>`}</div>`+(a.its.length?a.its.map(x=>entryHtml(x,0,false)+(x.pt?`<p class="sub">Petugas: ${esc(x.pt)}</p>`:"")).join(""):`<p class="sub">Tidak ada temuan.${esc(oleh(a.who))}</p>`)+`</div>`});
   h+=`<div class="card noprint"><h3>Bagikan</h3><label for="rep" class="sub" style="margin-top:8px">Isi laporan</label><textarea id="rep" class="rep" readonly>${esc(reportText())}</textarea>
  <div class="row" style="margin-top:12px"><button class="btn" type="button" data-copy="1">Salin laporan</button><button class="btn alt" type="button" data-pdf="hari">Buat PDF dengan foto</button></div></div>`}
@@ -368,6 +382,17 @@ function gantiJaga(){const j=jagaDate();if(j===jaga)return;jaga=j;S.meta.man=0;S
 let sibuk=false;
 async function autoSync(){if(sibuk||document.hidden)return;sibuk=true;try{gantiJaga();await flush();await gPull();if(tab==="dash")await loadDash(true)}finally{sibuk=false}}
 function hdr(){const m=S.meta,n=m.nama.trim();$("#h-shift").textContent=SHIFTS[m.shift]||"";const e=$("#h-nama");e.textContent=n?n+(m.regu.trim()?", Regu "+m.regu.trim():""):"Nama petugas belum diisi";e.classList.toggle("warn",!n);$("#upd").classList.toggle("off",/^Belum/.test($("#upd").textContent))}
+const statTl=(n,w)=>n?`<button class="stat link bad" type="button" data-detail="${w}" aria-haspopup="dialog"><b>${n}</b><span>Perlu tindak lanjut</span></button>`:`<div class="stat"><b>0</b><span>Perlu tindak lanjut</span></div>`;
+let DET=null;
+function detailRows(){if(DET==="lap"){const k=lapDate||date;return{judul:fmt(k),rows:day(k).items.map(x=>({...rowOf(k,x)})).filter(r=>r.status===ST[1])}}
+ const b=$("#d-bulan").value;return{judul:bulanNama(b),rows:DASH.filter(r=>r.status===ST[1])}}
+function renderDetail(){const{judul,rows}=detailRows();rows.sort((a,c)=>(a.tanggal+urut(a.jam)).localeCompare(c.tanggal+urut(c.jam)));
+ $("#dlg-t").textContent="Perlu tindak lanjut ("+rows.length+")";$("#dlg-s").textContent=judul;
+ $("#dlg-b").innerHTML=rows.length?rows.map(r=>{const u=umur(r.tanggal);return `<div class="entry${r.risiko===SEV[2]?" hi":""}"><div class="row between"><span class="age ${u?"old":""}">${u?u+" hari":"Hari ini"}</span><span class="pill ${r.risiko===SEV[2]?"t":r.risiko===SEV[1]?"s":""}">Risiko ${esc(String(r.risiko).toLowerCase())}</span></div>
+  <p><b>${esc(r.area)}</b>: ${esc(r.jenis)}</p><p>${esc(r.uraian)}</p>${r.tindakan?`<p class="sub">Tindakan: ${esc(r.tindakan)}</p>`:""}<p class="sub">${esc(fmt(r.tanggal))}, ${esc(r.jam)}. ${esc(r.shift)}${r.petugas?", "+esc(r.petugas):""}</p>
+  <div class="row" style="margin-top:8px"><button class="btn alt" type="button" data-done="${esc(r.id)}">Tandai sudah ditangani</button></div></div>`}).join(""):`<div class="empty" style="padding:24px 0">Semua temuan sudah ditangani.</div>`}
+function bukaDetail(w){DET=w;renderDetail();const d=$("#dlg");if(!d.open)d.showModal();$("#dlg-b").scrollTop=0}
+function tutupDetail(){const d=$("#dlg");if(d.open)d.close()}
 let DEF=null;
 const standalone=()=>matchMedia("(display-mode:standalone)").matches||navigator.standalone===true;
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -382,7 +407,7 @@ function pwaInit(){
  $("#pwa-go").onclick=async()=>{if(DEF){DEF.prompt();await DEF.userChoice.catch(()=>{});DEF=null;$("#pwa").hidden=true}
   else toast(IOS?"Safari: ketuk Bagikan, lalu Tambah ke Layar Utama":"Buka menu browser, lalu pilih Instal aplikasi atau Tambahkan ke layar utama")};
  $("#pwa-x").onclick=()=>{$("#pwa").hidden=true;try{localStorage.setItem("temuan-pwa-tutup",Date.now())}catch(e){}}}
-function init(){pwaInit();["input","change"].forEach(t=>addEventListener(t,()=>setTimeout(hdr)));new MutationObserver(hdr).observe($("#upd"),{childList:true});setInterval(hdr,5000);["#f-foto","#f-galeri"].forEach(id=>$(id).addEventListener("change",async e=>{const files=[...e.target.files];e.target.value="";if(files.length>MAXF-FP.length)toast("Maksimal "+MAXF+" foto, sisanya tidak ditambahkan");for(const f of files){if(FP.length>=MAXF)break;try{const u=await shrink(f,$("#f-area").value,id==="#f-galeri");if(FP.length<MAXF){FP.push(u);renderFP()}}catch(x){toast("Foto gagal diproses. Coba pilih ulang.")}}}));renderFP();document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#lb").hidden=true});Object.values(S.days).forEach(d=>d.items.forEach(x=>{if(!x.id)x.id=uid()}));setSync();addEventListener("online",()=>flush().then(gPull));flush().then(gPull);addEventListener("visibilitychange",autoSync);setInterval(autoSync,30000);if(!S.meta.man)S.meta.shift=autoShift();$("#m-tgl").value=date;$("#d-bulan").value=date.slice(0,7);$("#m-shift").selectedIndex=S.meta.shift;$("#m-nama").value=S.meta.nama;$("#m-regu").value=S.meta.regu;
+function init(){pwaInit();$("#dlg").addEventListener("click",e=>{if(e.target.id==="dlg")tutupDetail()});["input","change"].forEach(t=>addEventListener(t,()=>setTimeout(hdr)));new MutationObserver(hdr).observe($("#upd"),{childList:true});setInterval(hdr,5000);["#f-foto","#f-galeri"].forEach(id=>$(id).addEventListener("change",async e=>{const files=[...e.target.files];e.target.value="";if(files.length>MAXF-FP.length)toast("Maksimal "+MAXF+" foto, sisanya tidak ditambahkan");for(const f of files){if(FP.length>=MAXF)break;try{const u=await shrink(f,$("#f-area").value,id==="#f-galeri");if(FP.length<MAXF){FP.push(u);renderFP()}}catch(x){toast("Foto gagal diproses. Coba pilih ulang.")}}}));renderFP();document.addEventListener("keydown",e=>{if(e.key==="Escape")$("#lb").hidden=true});Object.values(S.days).forEach(d=>d.items.forEach(x=>{if(!x.id)x.id=uid()}));setSync();addEventListener("online",()=>flush().then(gPull));flush().then(gPull);addEventListener("visibilitychange",autoSync);setInterval(autoSync,30000);if(!S.meta.man)S.meta.shift=autoShift();$("#m-tgl").value=date;$("#d-bulan").value=date.slice(0,7);$("#m-shift").selectedIndex=S.meta.shift;$("#m-nama").value=S.meta.nama;$("#m-regu").value=S.meta.regu;
  $("#subtitle").textContent=fmt(date);
  $("#f-area").innerHTML=AREAS.map(a=>`<option value="${a[0]}">${a[1]}</option>`).join("");
  $("#f-kat").innerHTML='<option value="">Pilih jenis temuan</option>'+KAT.map((k,i)=>`<option value="${i}">${k}</option>`).join("");
@@ -400,7 +425,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   const d=day(),ar=$("#f-area").value;if(d.nihil[ar]){delete d.nihil[ar];nih(date,ar,false)}
   const nx={id:uid(),sh:S.meta.shift,pt:S.meta.nama,rg:S.meta.regu,area:ar,jam:$("#f-jam").value||nowT(),kat:+fk.value,sev,st,uraian:u,tindak:$("#f-tindak").value.trim()};d.items.push(nx);if(FP.length){FOTO[nx.id]=FP.slice();dbPut(nx.id)}const op=rowOf(date,nx);if(FP.length)op.fotoUp=1;queue(op);FP=[];renderFP();
   save();$("#f-uraian").value="";$("#f-tindak").value="";fk.value="";$("#f-jam").value=nowT();renderList();{const e=$("#list").querySelectorAll(".entry");if(e.length)e[e.length-1].classList.add("baru")}toast("Temuan tersimpan");return}
- if(D.done)return selesai(D.done);if(D.purge)return hapusPermanen(D.purge,b);if(D.pdf)return buatPdf(D.pdf,b);
+ if(D.close)return tutupDetail();if(D.detail)return bukaDetail(D.detail);
+ if(D.done){if($("#dlg").open&&!S.meta.nama.trim())tutupDetail();selesai(D.done);if($("#dlg").open){renderDetail();if(tab==="laporan")renderLap();if(tab==="dash")loadDash(true)}return}if(D.purge)return hapusPermanen(D.purge,b);if(D.pdf)return buatPdf(D.pdf,b);
  if(D.del!==undefined){if(!adaNama())return;const k=+D.del;if(armedDel!==k){armedDel=k;renderList();setTimeout(()=>{if(armedDel===k){armedDel=null;renderList()}},3000);return}armedDel=null;const gone=day().items.splice(k,1)[0];if(gone){batal(gone.id)}save();renderList();toast("Temuan dibatalkan");return}
  if(D.tog!==undefined){const x=day().items[+D.tog];x.st=x.st?0:1;sync(date,x);save();renderList();return}
  if(D.nihil){if(!adaNama())return;const d=day();d.nihil[D.nihil]=!d.nihil[D.nihil];(d.who=d.who||{})[D.nihil]={sh:S.meta.shift,pt:S.meta.nama.trim(),rg:S.meta.regu};nih(date,D.nihil,d.nihil[D.nihil]);save();renderList();return}
