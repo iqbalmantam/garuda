@@ -135,7 +135,8 @@ textarea.code{min-height:210px;font:13px/1.45 ui-monospace,Menlo,Consolas,monosp
       <div class="err" id="f-err" role="alert" hidden></div>
       <button class="btn full" type="button" id="simpan">Simpan temuan</button>
     </div>
-        <div class="card"><div class="row between"><h2>Temuan hari ini</h2><span class="row"><span class="sub" id="n-count"></span><span class="pill" id="sync" hidden></span></span></div><div id="list"></div></div>
+        <div class="card"><h2>Area tanpa kejadian</h2><p class="hint">Tandai nihil untuk area yang aman selama jaga.</p><div id="nihil-list"></div></div>
+    <div class="card"><div class="row between"><h2>Temuan hari ini</h2><span class="row"><span class="sub" id="n-count"></span><span class="pill" id="sync" hidden></span></span></div><div id="list"></div></div>
   </section>
   <section id="v-laporan" aria-labelledby="t2" hidden></section>
   <section id="v-tunda" aria-labelledby="t3" hidden></section>
@@ -190,13 +191,14 @@ async function flush(){if(!URLG||flushing)return;flushing=true;
  flushing=false;setSync()}
 let V2=null,SV=0,BATAL=[];
 async function gGet(q){const r=await fetch(URLG+"?"+new URLSearchParams(q));const j=await r.json();if(!j.ok)throw 0;V2=j.v>=2;SV=j.v||1;return j}
-async function gPull(){const tgl=date,rev=REV;try{const it=(await gGet({tanggal:tgl})).items;if(tgl!==date||rev!==REV)return;UPD=nowT();$("#upd").textContent="Diperbarui pukul "+UPD;const d=day();
+async function muat(tgl){const rev=REV,it=(await gGet({tanggal:tgl})).items;if(rev!==REV)return;const d=day(tgl);
   it.forEach(r=>{const a=(AREAS.find(x=>x[1]===r.area)||[])[0];if(!a||Q.some(o=>o.id===r.id))return;
-   if(r.jenis==="NIHIL"){d.nihil[a]=!r.batal;return}
+   if(r.jenis==="NIHIL"){d.nihil[a]=!r.batal;(d.who=d.who||{})[a]={sh:shiftIdx(r.shift),pt:r.petugas,rg:r.regu};return}
    const i=d.items.findIndex(x=>x.id===r.id);if(r.batal){if(i>=0)d.items.splice(i,1);return}
    const k=KAT.indexOf(r.jenis),o={id:r.id,sh:shiftIdx(r.shift),pt:r.petugas,rg:r.regu,area:a,jam:r.jam,kat:k<0?7:k,sev:Math.max(0,SEV.indexOf(r.risiko)),st:Math.max(0,ST.indexOf(r.status)),uraian:r.uraian,tindak:r.tindakan,fl:r.foto||""};
    if(i>=0)d.items[i]=o;else d.items.push(o)});
-  save();renderList();if(tab==="laporan")renderLap()}catch(e){$("#upd").textContent="Belum bisa memperbarui"+(UPD?", terakhir pukul "+UPD:"")}
+  save()}
+async function gPull(){try{await muat(date);if(lapDate&&lapDate!==date)await muat(lapDate);UPD=nowT();$("#upd").textContent="Diperbarui pukul "+UPD;renderList();if(tab==="laporan")renderLap()}catch(e){$("#upd").textContent="Belum bisa memperbarui"+(UPD?", terakhir pukul "+UPD:"")}
  await gOpen()}
 const localRows=()=>Object.keys(S.days).flatMap(k=>S.days[k].items.map(x=>({...rowOf(k,x),foto:x.fl||""})));
 function openRows(){const m=new Map((S.open||[]).map(r=>[r.id,r])),loc=localRows();
@@ -243,26 +245,27 @@ async function hapusPermanen(id,btn){if(!adaNama())return;
   if(!j.ok){toast(j.error||"Gagal menghapus");btn.disabled=false;return}
   REV++;delete FOTO[id];dbPut(id);toast("Dihapus permanen");loadDash(true)}catch(e){toast("Tidak terhubung, coba lagi");btn.disabled=false}}
 async function buatPdf(mode,btn){const label=btn.textContent;btn.disabled=true;btn.textContent="Menyiapkan foto...";
- const bulan=mode==="bulan",b=$("#d-bulan").value,d=day();
- const rows=(bulan?DASH:d.items.map(x=>({...rowOf(date,x),foto:x.fl||""}))).slice().sort((a,c)=>(a.tanggal+urut(a.jam)).localeCompare(c.tanggal+urut(c.jam)));
+ const bulan=mode==="bulan",b=$("#d-bulan").value,k=lapDate||date,d=day(k);
+ const rows=(bulan?DASH:d.items.map(x=>({...rowOf(k,x),foto:x.fl||""}))).slice().sort((a,c)=>(a.tanggal+urut(a.jam)).localeCompare(c.tanggal+urut(c.jam)));
  let gagal=0;const foto={};
  for(const r of rows){let f=FOTO[r.id]||[];if(!f.length&&r.foto){try{f=(await gGet({mode:"foto",id:r.id})).foto||[]}catch(e){}if(!f.length)gagal++}foto[r.id]=f}
  const item=r=>`<div class="p-item"><b>${bulan?esc(r.tanggal)+" ":""}${esc(r.jam)} | ${esc(r.jenis)} | Risiko ${esc(String(r.risiko).toLowerCase())} | ${esc(r.status)}</b><p>${esc(r.uraian)}</p>${r.tindakan?`<p>Tindakan: ${esc(r.tindakan)}</p>`:""}<p>Petugas: ${esc(r.petugas||"-")} (${esc(r.shift)})</p>${foto[r.id].length?`<div class="p-foto">${foto[r.id].map(u=>`<img src="${esc(u)}" alt="Foto bukti">`).join("")}</div>`:""}</div>`;
- const periode=bulan?bulanNama(b):fmt(date);
+ const periode=bulan?bulanNama(b):fmt(k);
  $("#print").innerHTML=`<div class="p-head"><img src="${$(".logo").src}" alt=""><div><h1>Laporan Temuan Security</h1><div>Garuda Utama Persada | ${periode}</div></div></div>
  <table><tr><td>Total temuan</td><td>${rows.length}</td><td>Risiko tinggi</td><td>${rows.filter(r=>r.risiko===SEV[2]).length}</td><td>Belum selesai</td><td>${rows.filter(r=>r.status===ST[1]).length}</td></tr></table>`+
  (gagal?`<p>Catatan: foto pada ${gagal} temuan tidak dapat dimuat.</p>`:"")+
  (bulan&&AKT.length?`<h2>Aktivitas jaga</h2>`+AKT.map(a=>`<div class="p-item"><b>${a.tanggal} | ${a.shift} | ${esc(a.nama)}${a.regu?" (Regu "+esc(a.regu)+")":""}</b><p>${esc(ringkas(a))}</p></div>`).join(""):"")+
- AREAS.map(([id,n])=>{const a=rows.filter(r=>r.area===n);return `<h2>${n} (${a.length})</h2>`+(a.length?a.map(item).join(""):`<div class="p-item">${bulan?"Tidak ada temuan.":d.nihil[id]?"Nihil, tidak ada temuan.":"Belum dikonfirmasi."}</div>`)}).join("");
+ AREAS.filter(([id,n])=>rows.some(r=>r.area===n)||(!bulan&&d.nihil[id])).map(([id,n])=>{const a=rows.filter(r=>r.area===n);return `<h2>${n} (${a.length})</h2>`+(a.length?a.map(item).join(""):`<div class="p-item">Nihil, tidak ada temuan.</div>`)}).join("");
  await Promise.all([...document.querySelectorAll("#print img")].map(i=>i.decode().catch(()=>{})));
- const judul=document.title;document.title="Laporan Security "+(bulan?b:date);btn.disabled=false;btn.textContent=label;window.print();setTimeout(()=>document.title=judul,1000)}
+ const judul=document.title;document.title="Laporan Security "+(bulan?b:k);btn.disabled=false;btn.textContent=label;window.print();setTimeout(()=>document.title=judul,1000)}
 const autoShift=()=>{const h=new Date().getHours();return h>=8&&h<20?0:1};
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 if(!S.v3){const m=v=>v===2?1:0;S.meta.shift=m(S.meta.shift);Object.values(S.days).forEach(d=>d.items.forEach(x=>{if(x.sh!=null)x.sh=m(x.sh)}));S.v3=1;save()}
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const day=()=>S.days[date]=S.days[date]||{items:[],nihil:{}};
+const day=(k=date)=>S.days[k]=S.days[k]||{items:[],nihil:{}};
+let lapDate=null;
 const fmt=d=>new Date(d+"T00:00").toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 const aname=id=>AREAS.find(a=>a[0]===id)[1];
 function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2200)}
@@ -271,26 +274,29 @@ function entryHtml(x,k,del){const cls=x.sev===2?"t":x.sev===1?"s":"";
  return `<div class="entry"><div class="row"><b>${esc(x.jam)}</b><span class="pill ${cls}">Risiko ${SEV[x.sev].toLowerCase()}</span><span class="pill ${x.st?"s":"ok"}">${ST[x.st]}</span></div>
  <p>${del?`<b>${esc(aname(x.area))}</b>: `:"<b>"+esc(KAT[x.kat])+"</b>"}${del?esc(KAT[x.kat]):""}</p><p>${esc(x.uraian)}</p>${x.tindak?`<p class="sub">Tindakan: ${esc(x.tindak)}</p>`:""}${fotoHtml(x)}
  ${del?`<div class="row" style="margin-top:8px"><button class="btn alt" type="button" data-tog="${k}">${x.st?"Tandai sudah ditangani":"Tandai perlu tindak lanjut"}</button><button class="btn ${armedDel===k?"warn":"alt"}" type="button" data-del="${k}" aria-label="Batalkan temuan jam ${esc(x.jam)}">${armedDel===k?"Yakin batalkan?":"Batalkan"}</button></div>`:""}</div>`}
-function renderList(){renderOpen();const it=day().items,nh=AREAS.filter(a=>day().nihil[a[0]]&&!it.some(x=>x.area===a[0]));$("#n-count").textContent=it.length?it.length+" temuan":"";
+function renderNihil(){const d=day();put("#nihil-list",AREAS.map(([id,n])=>{const ada=d.items.some(x=>x.area===id),on=!!d.nihil[id];
+ return `<div class="entry"><div class="row between"><b style="flex:1">${n}</b>${ada?`<span class="pill s">Ada temuan</span>`:`${on?`<span class="pill ok">Nihil</span>`:""}<button class="btn alt" type="button" data-nihil="${id}" aria-label="${on?"Batalkan nihil":"Tandai nihil"} ${n}">${on?"Batalkan":"Tandai nihil"}</button>`}</div></div>`}).join(""))}
+function renderList(){renderNihil();renderOpen();const it=day().items,nh=AREAS.filter(a=>day().nihil[a[0]]&&!it.some(x=>x.area===a[0]));$("#n-count").textContent=it.length?it.length+" temuan":"";
  put("#list",it.length?it.map((x,k)=>entryHtml(x,k,true)).join(""):`<div class="empty">${nh.length?`Nihil sudah dikonfirmasi untuk ${nh.length===AREAS.length?"semua area":nh.map(a=>a[1]).join(", ")}.`:"Belum ada temuan pada tanggal ini. Jika tidak ada kejadian, tandai nihil di tab Laporan."}</div>`)}
-function reportText(){const d=day(),m=S.meta;const L=["GARUDA UTAMA PERSADA","LAPORAN TEMUAN SECURITY HARIAN",fmt(date),"Shift: "+["Jaga Pagi (08.00–20.00)","Jaga Malam (20.00–08.00)"][m.shift],"Petugas: "+(m.nama||"-")+(m.regu?" (Regu "+m.regu+")":""),""];
- AREAS.forEach(([id,n])=>{const its=d.items.filter(x=>x.area===id);L.push(n.toUpperCase());
-  if(!its.length)L.push(d.nihil[id]?"Nihil, tidak ada temuan.":"Belum dikonfirmasi.");
-  its.sort((a,b)=>urut(a.jam).localeCompare(urut(b.jam))).forEach((x,k)=>L.push(`${k+1}. ${x.jam} [${SEV[x.sev]}] ${KAT[x.kat]}\n   ${x.uraian}`+(x.tindak?`\n   Tindakan: ${x.tindak}`:"")+`\n   Status: ${ST[x.st]}`+(x.fl?"\n   Foto: "+x.fl.split("\n").join(", "):(FOTO[x.id]||[]).length?"\n   Foto: "+FOTO[x.id].length+" lampiran":"")));L.push("")});
- const pv=openRows().filter(r=>r.tanggal<date);if(pv.length){L.push("TINDAK LANJUT DARI HARI SEBELUMNYA");pv.forEach(r=>L.push(`- ${r.tanggal} ${r.area}: ${r.uraian}`))}
+function isiLap(){const k=lapDate||date,d=day(k),w=d.who||{};
+ const area=AREAS.map(([id,n])=>({id,n,its:d.items.filter(x=>x.area===id).sort((a,b)=>urut(a.jam).localeCompare(urut(b.jam))),nihil:!!d.nihil[id],who:w[id]})).filter(a=>a.its.length||a.nihil);
+ const jaga=new Map();area.forEach(a=>(a.its.length?a.its:a.who?[a.who]:[]).forEach(x=>{if(!x.pt)return;const t=x.pt+(x.rg?" (Regu "+x.rg+")":"")+", "+SHIFTS[x.sh??0];jaga.set(t,t)}));
+ return {k,d,area,jaga:[...jaga.keys()]}}
+const oleh=w=>w&&w.pt?" Dikonfirmasi "+w.pt+", "+SHIFTS[w.sh??0]+".":"";
+function reportText(){const{k,area,jaga}=isiLap();const L=["GARUDA UTAMA PERSADA","LAPORAN TEMUAN SECURITY HARIAN",fmt(k),"Petugas: "+(jaga.join("; ")||"-"),""];
+ area.forEach(a=>{L.push(a.n.toUpperCase());if(!a.its.length)L.push("Nihil, tidak ada temuan.");
+  a.its.forEach((x,i)=>L.push(`${i+1}. ${x.jam} [${SEV[x.sev]}] ${KAT[x.kat]}\n   ${x.uraian}`+(x.tindak?`\n   Tindakan: ${x.tindak}`:"")+`\n   Status: ${ST[x.st]}`+(x.fl?"\n   Foto: "+x.fl.split("\n").join(", "):(FOTO[x.id]||[]).length?"\n   Foto: "+FOTO[x.id].length+" lampiran":"")));L.push("")});
+ const pv=openRows().filter(r=>r.tanggal<k);if(pv.length){L.push("TINDAK LANJUT DARI HARI SEBELUMNYA");pv.forEach(r=>L.push(`- ${r.tanggal} ${r.area}: ${r.uraian}`))}
  return L.join("\n").trim()}
-function renderLap(){const d=day(),it=d.items,hi=it.filter(x=>x.sev===2).length,tl=it.filter(x=>x.st===1).length,nh=AREAS.filter(a=>d.nihil[a[0]]&&!it.some(x=>x.area===a[0])).length;
- let h=`<div class="card"><div class="stats"><div class="stat"><b>${it.length}</b><span>Total temuan</span></div><div class="stat"><b>${hi}</b><span>Risiko tinggi</span></div><div class="stat"><b>${tl}</b><span>Perlu tindak lanjut</span></div><div class="stat"><b>${nh}</b><span>Area nihil</span></div></div></div>`;
- AREAS.forEach(([id,n])=>{const its=it.filter(x=>x.area===id).sort((a,b)=>urut(a.jam).localeCompare(urut(b.jam)));
-  h+=`<div class="card"><div class="areahead"><h3>${n}</h3>`+(its.length?`<span class="pill t">${its.length} temuan</span>`:d.nihil[id]?`<span class="pill ok">Nihil</span>`:`<span class="pill">Belum dikonfirmasi</span>`)+`</div>`;
-  if(its.length)h+=its.map(x=>entryHtml(x,0,false)).join("");
-  else h+=`<div class="row" style="margin-top:8px"><span class="sub" style="flex:1">${d.nihil[id]?"Tidak ada temuan sepanjang shift.":"Tandai nihil jika tidak ada kejadian di area ini."}</span><button class="btn alt" type="button" data-nihil="${id}" aria-pressed="${!!d.nihil[id]}">${d.nihil[id]?"Batalkan nihil":"Tandai nihil"}</button></div>`;
-  h+=`</div>`});
- h+=`<div class="card noprint"><h3>Teks laporan</h3><p class="hint">Salin lalu kirim lewat WhatsApp atau email.</p>
- <label for="rep" class="sub" style="margin-top:8px">Isi laporan</label><textarea id="rep" class="rep" readonly>${esc(reportText())}</textarea>
- <div class="row" style="margin-top:12px"><button class="btn" type="button" data-copy="1">Salin laporan</button>
- <button class="btn alt" type="button" data-pdf="hari">Buat PDF dengan foto</button></div></div>`;
+function renderLap(){const{k,d,area,jaga}=isiLap(),it=d.items;
+ let h=`<div class="card"><label for="l-tgl">Tanggal laporan</label><div class="row" style="flex-wrap:nowrap"><button class="btn alt icon" type="button" data-geser="-1" aria-label="Tanggal sebelumnya">&lsaquo;</button><input id="l-tgl" type="date" value="${k}"><button class="btn alt icon" type="button" data-geser="1" aria-label="Tanggal berikutnya">&rsaquo;</button></div>${jaga.length?`<p class="hint">${jaga.map(esc).join("<br>")}</p>`:""}</div>`;
+ if(!area.length)h+=`<div class="card">Belum ada laporan pada ${fmt(k)}.</div>`;
+ else{h+=`<div class="card"><div class="stats"><div class="stat"><b>${it.length}</b><span>Total temuan</span></div><div class="stat"><b>${it.filter(x=>x.sev===2).length}</b><span>Risiko tinggi</span></div><div class="stat"><b>${it.filter(x=>x.st===1).length}</b><span>Perlu tindak lanjut</span></div><div class="stat"><b>${area.filter(a=>!a.its.length).length}</b><span>Area nihil</span></div></div></div>`;
+  area.forEach(a=>{h+=`<div class="card"><div class="areahead"><h3>${a.n}</h3>${a.its.length?`<span class="pill t">${a.its.length} temuan</span>`:`<span class="pill ok">Nihil</span>`}</div>`+(a.its.length?a.its.map(x=>entryHtml(x,0,false)+(x.pt?`<p class="sub">Petugas: ${esc(x.pt)}</p>`:"")).join(""):`<p class="sub">Tidak ada temuan.${esc(oleh(a.who))}</p>`)+`</div>`});
+  h+=`<div class="card noprint"><h3>Bagikan</h3><label for="rep" class="sub" style="margin-top:8px">Isi laporan</label><textarea id="rep" class="rep" readonly>${esc(reportText())}</textarea>
+ <div class="row" style="margin-top:12px"><button class="btn" type="button" data-copy="1">Salin laporan</button><button class="btn alt" type="button" data-pdf="hari">Buat PDF dengan foto</button></div></div>`}
  put("#v-laporan",h)}
+function pilihLap(k){lapDate=k===date?null:k;renderLap();muat(k).then(()=>{if((lapDate||date)===k)renderLap()}).catch(()=>toast("Tidak terhubung, menampilkan data di perangkat ini"))}
 function setTab(t){tab=t;document.querySelectorAll(".tab").forEach(b=>{const on=b.dataset.tab===t;b.tabIndex=on?0:-1;b.setAttribute("aria-selected",on)});
  ["catat","laporan","tunda","dash"].forEach(v=>$("#v-"+v).hidden=v!==t);
  if(t==="laporan")renderLap();if(t==="tunda"){renderOpen();flush().then(gOpen)}if(t==="dash")loadDash();scrollTo(0,0)}
@@ -319,7 +325,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
  if(D.done)return selesai(D.done);if(D.purge)return hapusPermanen(D.purge,b);if(D.pdf)return buatPdf(D.pdf,b);
  if(D.del!==undefined){if(!adaNama())return;const k=+D.del;if(armedDel!==k){armedDel=k;renderList();setTimeout(()=>{if(armedDel===k){armedDel=null;renderList()}},3000);return}armedDel=null;const gone=day().items.splice(k,1)[0];if(gone){batal(gone.id)}save();renderList();toast("Temuan dibatalkan");return}
  if(D.tog!==undefined){const x=day().items[+D.tog];x.st=x.st?0:1;sync(date,x);save();renderList();return}
- if(D.nihil){const d=day();if(d.nihil[D.nihil]&&!adaNama())return;d.nihil[D.nihil]=!d.nihil[D.nihil];nih(date,D.nihil,d.nihil[D.nihil]);save();renderLap();return}
+ if(D.nihil){if(!adaNama())return;const d=day();d.nihil[D.nihil]=!d.nihil[D.nihil];(d.who=d.who||{})[D.nihil]={sh:S.meta.shift,pt:S.meta.nama.trim(),rg:S.meta.regu};nih(date,D.nihil,d.nihil[D.nihil]);save();renderList();return}
+ if(D.geser){const t=new Date((lapDate||date)+"T12:00");t.setDate(t.getDate()+ +D.geser);return pilihLap(t.toISOString().slice(0,10))}
  if(D.copy){const t=reportText(),ok=()=>toast("Laporan disalin");
   const fb=()=>{const r=$("#rep");r.select();try{document.execCommand("copy")?ok():toast("Tekan lama teks lalu pilih Salin")}catch(x){toast("Tekan lama teks lalu pilih Salin")}};
   try{navigator.clipboard.writeText(t).then(ok,fb)}catch(x){fb()}return}});
@@ -328,6 +335,7 @@ document.addEventListener("input",e=>{const t=e.target;
 document.addEventListener("change",e=>{const t=e.target;
  if(t.id==="m-shift"){S.meta.shift=t.selectedIndex;S.meta.man=1;save()}
  else if(t.id==="d-bulan")loadDash();
+ else if(t.id==="l-tgl"&&t.value)pilihLap(t.value);
  else if(t.id==="m-tgl"&&t.value){date=t.value;manual=date!==jagaDate();$("#subtitle").textContent=fmt(date);renderList();if(tab==="laporan")renderLap();gPull()}});
 document.addEventListener("keydown",e=>{const t=e.target.closest&&e.target.closest(".tab");if(!t||!["ArrowLeft","ArrowRight"].includes(e.key))return;const A=["catat","laporan","tunda","dash"],T=A.filter((x,i)=>!$("#t"+(i+1)).hidden),n=T[(T.indexOf(t.dataset.tab)+(e.key==="ArrowRight"?1:T.length-1))%T.length];setTab(n);$("#t"+(A.indexOf(n)+1)).focus()});
 dbOpen().then(init);
