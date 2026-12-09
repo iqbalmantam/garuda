@@ -188,8 +188,8 @@ async function flush(){if(!URLG||flushing)return;flushing=true;
  while(Q.length){const op=Q[0];try{const bd={...op};if(op.fotoUp){bd.foto=FOTO[op.id]||[];delete bd.fotoUp}const r=await fetch(URLG,{method:"POST",body:JSON.stringify(bd)});const j=await r.json();if(!j.ok)throw 0;Q=Q.filter(o=>o!==op);saveQ();
   if(j.foto&&j.foto.length){for(const k in S.days){const it=S.days[k].items.find(x=>x.id===op.id);if(it){it.fl=j.foto.join("\n");save();renderList()}}}}catch(e){break}}
  flushing=false;setSync()}
-let V2=null;
-async function gGet(q){const r=await fetch(URLG+"?"+new URLSearchParams(q));const j=await r.json();if(!j.ok)throw 0;V2=j.v>=2;return j}
+let V2=null,SV=0,BATAL=[];
+async function gGet(q){const r=await fetch(URLG+"?"+new URLSearchParams(q));const j=await r.json();if(!j.ok)throw 0;V2=j.v>=2;SV=j.v||1;return j}
 async function gPull(){const tgl=date,rev=REV;try{const it=(await gGet({tanggal:tgl})).items;if(tgl!==date||rev!==REV)return;UPD=nowT();$("#upd").textContent="Diperbarui pukul "+UPD;const d=day();
   it.forEach(r=>{const a=(AREAS.find(x=>x[1]===r.area)||[])[0];if(!a||Q.some(o=>o.id===r.id))return;
    if(r.jenis==="NIHIL"){d.nihil[a]=!r.batal;return}
@@ -232,9 +232,16 @@ async function loadDash(diam){const b=$("#d-bulan").value;if(!b)return;if(!diam)
  const akt=AKT.length?`<div class="card"><h3>Aktivitas jaga</h3>${AKT.map(a=>`<div class="entry"><div class="row between"><b>${esc(a.nama)}${a.regu?" (Regu "+esc(a.regu)+")":""}</b><span class="pill ${a.temuan?"s":a.nihil.length?"ok":""}">${a.temuan?a.temuan+" temuan":a.nihil.length?"Nihil":"Dibatalkan"}</span></div><p class="sub">${esc(fmt(a.tanggal))}, ${a.shift}</p><p>${esc(ringkas(a))}</p></div>`).join("")}</div>`:"";
  const bars=(judul,keys,get)=>{const c=keys.map(k=>[k,ada.filter(r=>get(r)===k).length]),max=Math.max(1,...c.map(x=>x[1]));
   return `<div class="card"><h3>${judul}</h3>`+c.sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div class="bar"><div><span>${esc(k)}</span><b>${n}</b></div><i style="--w:${n/max*100}%" aria-hidden="true"></i></div>`).join("")+`</div>`};
+ BATAL=rows.filter(r=>r.batal&&r.jenis!=="NIHIL");
+ const kartuBatal=BATAL.length&&!lokal?`<div class="card"><h3>Temuan dibatalkan</h3>${BATAL.map(r=>`<div class="entry"><p><b>${esc(r.area)}</b>: ${esc(r.uraian)}</p><p class="sub">${esc(fmt(r.tanggal))}, ${esc(r.jam)}. Dicatat ${esc(r.petugas||"-")}${r.oleh?", dibatalkan "+esc(r.oleh):""}</p>${SV>=3?`<div class="row" style="margin-top:8px"><button class="btn warn" type="button" data-purge="${esc(r.id)}">Hapus permanen</button></div>`:""}</div>`).join("")}${SV>=3?"":`<p class="hint">Perbarui Apps Script untuk mengaktifkan hapus permanen.</p>`}</div>`:"";
  const st4=[["Total temuan",ada.length],["Belum selesai",ada.filter(r=>r.status===ST[1]).length],["Risiko tinggi",ada.filter(r=>r.risiko===SEV[2]).length],["Dibatalkan",rows.filter(r=>r.batal&&r.jenis!=="NIHIL").length]];
  put("#d-isi",lokal+`<div class="card"><div class="stats">${st4.map(([l,n])=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("")}</div></div>`+
-  akt+(ada.length?bars("Per area",AREAS.map(a=>a[1]),r=>r.area)+bars("Per jenis temuan",KAT,r=>r.jenis)+bars("Per shift",SHIFTS,r=>SHIFTS[shiftIdx(r.shift)]):`<div class="card">Belum ada temuan pada ${bulanNama(b)}.</div>`)+(AKT.length?`<button class="btn full" type="button" data-pdf="bulan">Buat PDF bulan ini</button>`:""))}
+  akt+(ada.length?bars("Per area",AREAS.map(a=>a[1]),r=>r.area)+bars("Per jenis temuan",KAT,r=>r.jenis)+bars("Per shift",SHIFTS,r=>SHIFTS[shiftIdx(r.shift)]):`<div class="card">Belum ada temuan pada ${bulanNama(b)}.</div>`)+(AKT.length?`<button class="btn full" type="button" data-pdf="bulan">Buat PDF bulan ini</button>`:"")+kartuBatal)}
+async function hapusPermanen(id,btn){if(!adaNama())return;
+ const pin=prompt("Hapus permanen tidak bisa dikembalikan. Masukkan PIN admin:");if(!pin)return;btn.disabled=true;
+ try{const r=await fetch(URLG,{method:"POST",body:JSON.stringify({action:"purge",id,pin,oleh:S.meta.nama.trim()})}),j=await r.json();
+  if(!j.ok){toast(j.error||"Gagal menghapus");btn.disabled=false;return}
+  REV++;delete FOTO[id];dbPut(id);toast("Dihapus permanen");loadDash(true)}catch(e){toast("Tidak terhubung, coba lagi");btn.disabled=false}}
 async function buatPdf(mode,btn){const label=btn.textContent;btn.disabled=true;btn.textContent="Menyiapkan foto...";
  const bulan=mode==="bulan",b=$("#d-bulan").value,d=day();
  const rows=(bulan?DASH:d.items.map(x=>({...rowOf(date,x),foto:x.fl||""}))).slice().sort((a,c)=>(a.tanggal+urut(a.jam)).localeCompare(c.tanggal+urut(c.jam)));
@@ -309,7 +316,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   const d=day(),ar=$("#f-area").value;if(d.nihil[ar]){delete d.nihil[ar];nih(date,ar,false)}
   const nx={id:uid(),sh:S.meta.shift,pt:S.meta.nama,rg:S.meta.regu,area:ar,jam:$("#f-jam").value||nowT(),kat:+fk.value,sev,st,uraian:u,tindak:$("#f-tindak").value.trim()};d.items.push(nx);if(FP.length){FOTO[nx.id]=FP.slice();dbPut(nx.id)}const op=rowOf(date,nx);if(FP.length)op.fotoUp=1;queue(op);FP=[];renderFP();
   save();$("#f-uraian").value="";$("#f-tindak").value="";fk.value="";$("#f-jam").value=nowT();renderList();toast("Temuan tersimpan");return}
- if(D.done)return selesai(D.done);if(D.pdf)return buatPdf(D.pdf,b);
+ if(D.done)return selesai(D.done);if(D.purge)return hapusPermanen(D.purge,b);if(D.pdf)return buatPdf(D.pdf,b);
  if(D.del!==undefined){if(!adaNama())return;const k=+D.del;if(armedDel!==k){armedDel=k;renderList();setTimeout(()=>{if(armedDel===k){armedDel=null;renderList()}},3000);return}armedDel=null;const gone=day().items.splice(k,1)[0];if(gone){batal(gone.id)}save();renderList();toast("Temuan dibatalkan");return}
  if(D.tog!==undefined){const x=day().items[+D.tog];x.st=x.st?0:1;sync(date,x);save();renderList();return}
  if(D.nihil){const d=day();if(d.nihil[D.nihil]&&!adaNama())return;d.nihil[D.nihil]=!d.nihil[D.nihil];nih(date,D.nihil,d.nihil[D.nihil]);save();renderLap();return}

@@ -6,15 +6,32 @@ function lembar_(){
   if(s.getRange(1,16).getValue()!==HEAD[15])s.getRange(1,1,1,16).setValues([HEAD]).setFontWeight('bold');
   return s}
 function folder_(){var it=DriveApp.getFoldersByName(FOLDER);return it.hasNext()?it.next():DriveApp.createFolder(FOLDER)}
-function json_(o){o.v=2;return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON)}
+function json_(o){o.v=3;return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON)}
 function teks_(v,f){return v instanceof Date?Utilities.formatDate(v,Session.getScriptTimeZone(),f):String(v)}
 function baris_(s){var n=s.getLastRow();return n>1?s.getRange(2,1,n-1,16).getValues():[]}
+// PIN admin diisi di Project Settings > Script properties, nama: PIN_ADMIN
+function hapusPermanen_(b,s,data,i){
+  var pin=PropertiesService.getScriptProperties().getProperty('PIN_ADMIN'),cache=CacheService.getScriptCache(),salah=Number(cache.get('pinSalah')||0);
+  if(!pin)return {ok:false,error:'PIN_ADMIN belum diisi di Script properties'};
+  if(salah>=5)return {ok:false,error:'Terlalu banyak PIN salah. Coba lagi 10 menit lagi'};
+  if(String(b.pin)!==pin){cache.put('pinSalah',String(salah+1),600);return {ok:false,error:'PIN salah'}}
+  if(i<0)return {ok:true};
+  var r=data[i];
+  if(r[11]!=='Dibatalkan')return {ok:false,error:'Hanya data berstatus Dibatalkan yang bisa dihapus'};
+  var ss=SpreadsheetApp.getActiveSpreadsheet(),log=ss.getSheetByName('Log Hapus');
+  if(!log){log=ss.insertSheet('Log Hapus');log.appendRow(['Waktu hapus','Dihapus oleh','ID','Tanggal','Petugas','Area','Uraian'])}
+  log.appendRow([new Date(),b.oleh||'Tanpa nama',r[0],teks_(r[1],'yyyy-MM-dd'),r[4],r[6],r[9]]);
+  String(r[13]||'').split('\n').forEach(function(u){
+    var m=u.match(/\/d\/([\w-]+)/);if(m)try{DriveApp.getFileById(m[1]).setTrashed(true)}catch(err){}});
+  s.deleteRow(i+2);
+  return {ok:true}}
 function doPost(e){
   var kunci=LockService.getScriptLock();kunci.waitLock(20000);
   try{
     var b=JSON.parse(e.postData.contents),s=lembar_(),data=baris_(s),
         i=data.map(function(r){return String(r[0])}).indexOf(b.id),
         batal=i>=0&&data[i][11]==='Dibatalkan';
+    if(b.action==='purge')return json_(hapusPermanen_(b,s,data,i));
     if(b.action==='delete'){
       // Baris tidak dihapus, hanya ditandai sebagai jejak audit
       if(i>=0&&!batal){
@@ -49,7 +66,7 @@ function doGet(e){
         try{var blob=DriveApp.getFileById(m[1]).getBlob();
           foto.push('data:image/jpeg;base64,'+Utilities.base64Encode(blob.getBytes()))}catch(err){}})});
     return json_({ok:true,foto:foto})}
-  var items=data.map(function(r){return {id:String(r[0]),tanggal:teks_(r[1],'yyyy-MM-dd'),jam:teks_(r[2],'HH:mm'),shift:r[3],petugas:r[4],regu:r[5],area:r[6],jenis:r[7],risiko:r[8],uraian:String(r[9]),tindakan:String(r[10]),status:r[11],foto:String(r[13]||''),batal:r[11]==='Dibatalkan'}})
+  var items=data.map(function(r){return {id:String(r[0]),tanggal:teks_(r[1],'yyyy-MM-dd'),jam:teks_(r[2],'HH:mm'),shift:r[3],petugas:r[4],regu:r[5],area:r[6],jenis:r[7],risiko:r[8],uraian:String(r[9]),tindakan:String(r[10]),status:r[11],foto:String(r[13]||''),batal:r[11]==='Dibatalkan',oleh:String(r[14]||'')}})
   .filter(function(x){
     if(p.mode==='terbuka')return x.status==='Perlu tindak lanjut';
     if(p.mode==='bulan')return x.tanggal.indexOf(p.bulan)===0;
