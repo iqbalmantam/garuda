@@ -96,6 +96,9 @@ header .btn.alt{color:#fff;border-color:#40505E}
 .entry.hi{background:color-mix(in srgb,var(--bad-bg) 60%,transparent);border:1px solid var(--bad);border-left-width:5px;border-radius:10px;padding:12px;margin:10px 0}
 .pill.t svg{width:13px;height:13px;vertical-align:-2px;margin-right:4px}
 .stat.bad{background:var(--bad-bg)}.stat.bad b{color:var(--bad)}
+.trend{display:flex;align-items:flex-end;gap:2px;height:80px;margin-top:12px}.trend i{flex:1;min-width:2px;border-radius:3px 3px 0 0;background:var(--amber);min-height:3px}.trend i.z{background:var(--line);height:3px!important}.trend i.hi{background:var(--bad)}
+.tdays{display:flex;gap:2px;margin-top:4px;font-size:11px;color:var(--mute)}.tdays span{flex:1;min-width:2px;text-align:center;overflow:visible;white-space:nowrap}
+.key{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--mute)}.key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--amber);margin-right:6px}.key .k2::before{background:var(--bad)}
 .pwa{display:flex;align-items:center;gap:12px;border-color:var(--amber)}.pwa img{width:48px;height:48px;border-radius:12px;flex:none}.pwa p{margin:0;flex:1;font-size:14px}.pwa b{display:block;font-size:16px}.pwa .x{min-width:44px;padding:8px}
 html{-webkit-text-size-adjust:100%;overscroll-behavior-y:none}button,.tab,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 input,select,textarea{font-size:16px}
@@ -267,6 +270,12 @@ function aktivitas(rows){const m=new Map();rows.forEach(r=>{const nh=r.jenis==="
  return [...m.values()].sort((a,b)=>(b.tanggal+(b.shift===SHIFTS[1]?1:0)).localeCompare(a.tanggal+(a.shift===SHIFTS[1]?1:0)))}
 const ringkas=a=>[a.temuan?a.temuan+" temuan":"",a.nihil.length?(a.nihil.length===AREAS.length?"Nihil semua area":"Nihil: "+a.nihil.join(", ")):"",a.batal?a.batal+" dibatalkan":""].filter(Boolean).join(". ");
 const bulanNama=b=>new Date(b+"-01T00:00").toLocaleDateString("id-ID",{month:"long",year:"numeric"});
+function trendHtml(ada,b){const[y,m]=b.split("-").map(Number),n=new Date(y,m,0).getDate(),c=Array(n).fill(0),h=Array(n).fill(0);
+ ada.forEach(r=>{const i=+r.tanggal.slice(8,10)-1;if(i>=0&&i<n){c[i]++;if(r.risiko===SEV[2])h[i]++}});const max=Math.max(1,...c),top=c.indexOf(Math.max(...c));
+ return `<div class="card"><h3>Temuan per hari</h3><p class="sub" style="margin:2px 0 0">${c[top]?"Paling banyak tanggal "+(top+1)+" "+bulanNama(b).split(" ")[0]+": "+c[top]+" temuan":"Belum ada temuan"}</p>
+ <div class="trend" role="img" aria-label="Grafik jumlah temuan per hari selama ${bulanNama(b)}. ${c[top]?"Tertinggi tanggal "+(top+1)+" dengan "+c[top]+" temuan.":""}">${c.map((v,i)=>`<i class="${v?h[i]?"hi":"":"z"}" style="height:${v?Math.max(8,v/max*100):0}%" title="Tanggal ${i+1}: ${v} temuan"></i>`).join("")}</div>
+ <div class="tdays" aria-hidden="true">${c.map((_,i)=>`<span>${i===0||(i+1)%5===0?i+1:""}</span>`).join("")}</div>
+ <div class="key"><span>Ada temuan</span><span class="k2">Ada risiko tinggi</span></div></div>`}
 async function loadDash(diam){const b=$("#d-bulan").value;if(!b)return;if(!diam)put("#d-isi",`<div class="card empty">Memuat data...</div>`);
  let rows,lokal="";await flush();
  try{const j=await gGet({mode:"bulan",bulan:b});if(!V2)throw 0;rows=j.items}catch(e){rows=localRows().filter(r=>r.tanggal.startsWith(b));lokal=NOTE()||`<div class="card note">Tidak terhubung. Yang tampil hanya data di perangkat ini.</div>`}
@@ -278,7 +287,7 @@ async function loadDash(diam){const b=$("#d-bulan").value;if(!b)return;if(!diam)
  BATAL=rows.filter(r=>r.batal&&r.jenis!=="NIHIL");
  const kartuBatal=BATAL.length&&!lokal?`<div class="card"><h3>Temuan dibatalkan</h3>${BATAL.map(r=>`<div class="entry"><p><b>${esc(r.area)}</b>: ${esc(r.uraian)}</p><p class="sub">${esc(fmt(r.tanggal))}, ${esc(r.jam)}. Dicatat ${esc(r.petugas||"-")}${r.oleh?", dibatalkan "+esc(r.oleh):""}</p>${SV>=3?`<div class="row" style="margin-top:8px"><button class="btn warn" type="button" data-purge="${esc(r.id)}">Hapus permanen</button></div>`:""}</div>`).join("")}${SV>=3?"":`<p class="hint">Perbarui Apps Script untuk mengaktifkan hapus permanen.</p>`}</div>`:"";
  const st4=[["Total temuan",ada.length],["Risiko tinggi",ada.filter(r=>r.risiko===SEV[2]).length],["Perlu tindak lanjut",ada.filter(r=>r.status===ST[1]).length],["Area nihil",rows.filter(r=>!r.batal&&r.jenis==="NIHIL"&&!ada.some(x=>x.tanggal===r.tanggal&&x.area===r.area)).length]];
- put("#d-isi",lokal+`<div class="card"><div class="stats">${st4.map(([l,n])=>`<div class="stat${l==="Risiko tinggi"&&n?" bad":""}"><b>${n}</b><span>${l}</span></div>`).join("")}</div></div>`+
+ put("#d-isi",lokal+`<div class="card"><div class="stats">${st4.map(([l,n])=>`<div class="stat${l==="Risiko tinggi"&&n?" bad":""}"><b>${n}</b><span>${l}</span></div>`).join("")}</div></div>`+(ada.length?trendHtml(ada,b):"")+
   akt+(ada.length?bars("Per area",AREAS.map(a=>a[1]),r=>r.area)+bars("Per jenis temuan",KAT,r=>r.jenis)+bars("Per shift",SHIFTS,r=>SHIFTS[shiftIdx(r.shift)]):`<div class="card">Belum ada temuan pada ${bulanNama(b)}.</div>`)+(AKT.length?`<button class="btn full" type="button" data-pdf="bulan">Buat PDF bulan ini</button>`:"")+kartuBatal)}
 async function hapusPermanen(id,btn){if(!adaNama())return;
  const pin=prompt("Hapus permanen tidak bisa dikembalikan. Masukkan PIN admin:");if(!pin)return;btn.disabled=true;
