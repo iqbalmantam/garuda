@@ -88,7 +88,8 @@ textarea.code{min-height:210px;font:13px/1.45 ui-monospace,Menlo,Consolas,monosp
 #print .p-item{break-inside:avoid;border-bottom:1px solid #bbb;padding:8px 0;font-size:12px}#print .p-item p{margin:3px 0 0;white-space:pre-wrap}
 #print .p-foto{display:flex;gap:8px;margin-top:6px}#print .p-foto img{width:31%;max-height:200px;object-fit:contain}
 #print table{border-collapse:collapse;font-size:12px;margin-top:10px}#print td{border:1px solid #999;padding:3px 10px}
-@media print{@page{margin:14mm}:root{padding:0}body{background:#fff;color:#000}body>*{display:none!important}body>#print{display:block!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+#print h2{break-after:avoid-page}
+@media print{@page{size:A4;margin:14mm}:root{padding:0}body{background:#fff;color:#000}body>*{display:none!important}body>#print{display:block!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 </head>
 <body>
