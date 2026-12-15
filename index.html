@@ -314,7 +314,7 @@ async function loadDash(diam){const b=$("#d-bulan").value;if(!b)return;if(!diam)
  BATAL=rows.filter(r=>r.batal&&r.jenis!=="NIHIL");
  const kartuBatal=BATAL.length&&!lokal?`<div class="card"><h3>Temuan dibatalkan</h3>${BATAL.map(r=>`<div class="entry"><p><b>${esc(r.area)}</b>: ${esc(r.uraian)}</p><p class="sub">${esc(fmt(r.tanggal))}, ${esc(r.jam)}. Dicatat ${esc(r.petugas||"-")}${r.oleh?", dibatalkan "+esc(r.oleh):""}</p>${SV>=3?`<div class="row" style="margin-top:8px"><button class="btn warn" type="button" data-purge="${esc(r.id)}">Hapus permanen</button></div>`:""}</div>`).join("")}${SV>=3?"":`<p class="hint">Perbarui Apps Script untuk mengaktifkan hapus permanen.</p>`}</div>`:"";
  const st4=[["Total temuan",ada.length],["Risiko tinggi",ada.filter(r=>r.risiko===SEV[2]).length],["Perlu tindak lanjut",ada.filter(r=>r.status===ST[1]).length],["Area nihil",rows.filter(r=>!r.batal&&r.jenis==="NIHIL"&&!ada.some(x=>x.tanggal===r.tanggal&&x.area===r.area)).length]];
- put("#d-isi",lokal+`<div class="card"><div class="stats">${st4.map(([l,n])=>l==="Perlu tindak lanjut"?statTl(n,"dash"):`<div class="stat${l==="Risiko tinggi"&&n?" bad":""}"><b>${n}</b><span>${l}</span></div>`).join("")}</div></div>`+(ada.length?trendHtml(ada,b):"")+
+ put("#d-isi",lokal+`<div class="card"><div class="stats">${st4.map(([l,n])=>l==="Perlu tindak lanjut"?statTl(n,"dash"):l==="Risiko tinggi"?statHi(n,"dash"):`<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("")}</div></div>`+(ada.length?trendHtml(ada,b):"")+
   akt+(ada.length?bars("Per area",AREAS.map(a=>a[1]),r=>r.area)+bars("Per jenis temuan",KAT,r=>r.jenis)+bars("Per shift",SHIFTS,r=>SHIFTS[shiftIdx(r.shift)]):`<div class="card">Belum ada temuan pada ${bulanNama(b)}.</div>`)+(AKT.length?`<button class="btn full" type="button" data-pdf="bulan">Buat PDF bulan ini</button>`:"")+kartuBatal)}
 async function hapusPermanen(id,btn){if(!adaNama())return;
  const pin=prompt("Hapus permanen tidak bisa dikembalikan. Masukkan PIN admin:");if(!pin)return;btn.disabled=true;
@@ -368,7 +368,7 @@ function reportText(){const{k,area,jaga}=isiLap();const L=["GARUDA UTAMA PERSADA
 function renderLap(){const{k,d,area,jaga}=isiLap(),it=d.items;
  let h=`<div class="card"><label for="l-tgl">Tanggal laporan</label><div class="row" style="flex-wrap:nowrap"><button class="btn alt icon" type="button" data-geser="-1" aria-label="Tanggal sebelumnya">&lsaquo;</button><input id="l-tgl" type="date" value="${k}"><button class="btn alt icon" type="button" data-geser="1" aria-label="Tanggal berikutnya">&rsaquo;</button></div>${jaga.length?`<p class="hint">${jaga.map(esc).join("<br>")}</p>`:""}</div>`;
  if(!area.length)h+=`<div class="card">Belum ada laporan pada ${fmt(k)}.</div>`;
- else{h+=`<div class="card"><div class="stats"><div class="stat"><b>${it.length}</b><span>Total temuan</span></div><div class="stat${it.some(x=>x.sev===2)?" bad":""}"><b>${it.filter(x=>x.sev===2).length}</b><span>Risiko tinggi</span></div>${statTl(it.filter(x=>x.st===1).length,"lap")}<div class="stat"><b>${area.filter(a=>!a.its.length).length}</b><span>Area nihil</span></div></div></div>`;
+ else{h+=`<div class="card"><div class="stats"><div class="stat"><b>${it.length}</b><span>Total temuan</span></div>${statHi(it.filter(x=>x.sev===2).length,"lap")}${statTl(it.filter(x=>x.st===1).length,"lap")}<div class="stat"><b>${area.filter(a=>!a.its.length).length}</b><span>Area nihil</span></div></div></div>`;
   area.forEach(a=>{h+=`<div class="card"><div class="areahead"><h3>${a.n}</h3>${a.its.length?`<span class="pill t">${a.its.length} temuan</span>`:`<span class="pill ok">Nihil</span>`}</div>`+(a.its.length?a.its.map(x=>entryHtml(x,0,false)+(x.pt?`<p class="sub">Petugas: ${esc(x.pt)}</p>`:"")).join(""):`<p class="sub">Tidak ada temuan.${esc(oleh(a.who))}</p>`)+`</div>`});
   h+=`<div class="card noprint"><h3>Bagikan</h3><label for="rep" class="sub" style="margin-top:8px">Isi laporan</label><textarea id="rep" class="rep" readonly>${esc(reportText())}</textarea>
  <div class="row" style="margin-top:12px"><button class="btn" type="button" data-copy="1">Salin laporan</button><button class="btn alt" type="button" data-pdf="hari">Buat PDF dengan foto</button></div></div>`}
@@ -382,15 +382,17 @@ function gantiJaga(){const j=jagaDate();if(j===jaga)return;jaga=j;S.meta.man=0;S
 let sibuk=false;
 async function autoSync(){if(sibuk||document.hidden)return;sibuk=true;try{gantiJaga();await flush();await gPull();if(tab==="dash")await loadDash(true)}finally{sibuk=false}}
 function hdr(){const m=S.meta,n=m.nama.trim();$("#h-shift").textContent=SHIFTS[m.shift]||"";const e=$("#h-nama");e.textContent=n?n+(m.regu.trim()?", Regu "+m.regu.trim():""):"Nama petugas belum diisi";e.classList.toggle("warn",!n);$("#upd").classList.toggle("off",/^Belum/.test($("#upd").textContent))}
-const statTl=(n,w)=>n?`<button class="stat link bad" type="button" data-detail="${w}" aria-haspopup="dialog"><b>${n}</b><span>Perlu tindak lanjut</span></button>`:`<div class="stat"><b>0</b><span>Perlu tindak lanjut</span></div>`;
+const statBtn=(n,w,f,l)=>n?`<button class="stat link bad" type="button" data-detail="${w}:${f}" aria-haspopup="dialog" aria-label="${l}: ${n}. Buka detail"><b>${n}</b><span>${l}</span></button>`:`<div class="stat"><b>0</b><span>${l}</span></div>`;
+const statTl=(n,w)=>statBtn(n,w,"tl","Perlu tindak lanjut"),statHi=(n,w)=>statBtn(n,w,"hi","Risiko tinggi");
 let DET=null;
-function detailRows(){if(DET==="lap"){const k=lapDate||date;return{judul:fmt(k),rows:day(k).items.map(x=>({...rowOf(k,x)})).filter(r=>r.status===ST[1])}}
- const b=$("#d-bulan").value;return{judul:bulanNama(b),rows:DASH.filter(r=>r.status===ST[1])}}
+function detailRows(){const[w,f]=DET.split(":"),ok=f==="hi"?r=>r.risiko===SEV[2]:r=>r.status===ST[1];
+ if(w==="lap"){const k=lapDate||date;return{judul:fmt(k),rows:day(k).items.map(x=>({...rowOf(k,x)})).filter(ok)}}
+ const b=$("#d-bulan").value;return{judul:bulanNama(b),rows:DASH.filter(ok)}}
 function renderDetail(){const{judul,rows}=detailRows();rows.sort((a,c)=>(a.tanggal+urut(a.jam)).localeCompare(c.tanggal+urut(c.jam)));
- $("#dlg-t").textContent="Perlu tindak lanjut ("+rows.length+")";$("#dlg-s").textContent=judul;
+ const hi=DET.endsWith(":hi");$("#dlg-t").textContent=(hi?"Risiko tinggi (":"Perlu tindak lanjut (")+rows.length+")";$("#dlg-s").textContent=judul;
  $("#dlg-b").innerHTML=rows.length?rows.map(r=>{const u=umur(r.tanggal);return `<div class="entry${r.risiko===SEV[2]?" hi":""}"><div class="row between"><span class="age ${u?"old":""}">${u?u+" hari":"Hari ini"}</span><span class="pill ${r.risiko===SEV[2]?"t":r.risiko===SEV[1]?"s":""}">Risiko ${esc(String(r.risiko).toLowerCase())}</span></div>
   <p><b>${esc(r.area)}</b>: ${esc(r.jenis)}</p><p>${esc(r.uraian)}</p>${r.tindakan?`<p class="sub">Tindakan: ${esc(r.tindakan)}</p>`:""}<p class="sub">${esc(fmt(r.tanggal))}, ${esc(r.jam)}. ${esc(r.shift)}${r.petugas?", "+esc(r.petugas):""}</p>
-  <div class="row" style="margin-top:8px"><button class="btn alt" type="button" data-done="${esc(r.id)}">Tandai sudah ditangani</button></div></div>`}).join(""):`<div class="empty" style="padding:24px 0">Semua temuan sudah ditangani.</div>`}
+  <div class="row" style="margin-top:8px">${r.status===ST[1]?`<button class="btn alt" type="button" data-done="${esc(r.id)}">Tandai sudah ditangani</button>`:`<span class="pill ok">Sudah ditangani</span>`}</div></div>`}).join(""):`<div class="empty" style="padding:24px 0">${hi?"Tidak ada temuan risiko tinggi.":"Semua temuan sudah ditangani."}</div>`}
 function bukaDetail(w){DET=w;renderDetail();const d=$("#dlg");if(!d.open)d.showModal();$("#dlg-b").scrollTop=0}
 function tutupDetail(){const d=$("#dlg");if(d.open)d.close()}
 let DEF=null;
