@@ -114,6 +114,11 @@ header .btn.alt{color:#fff;border-color:#40505E}
 .toast{display:flex;align-items:center;gap:8px}.toast svg{width:18px;height:18px;flex:none;color:#5FD39B}
 .stat.link{border:0;font:inherit;color:inherit;cursor:pointer;width:100%;position:relative;border:1px solid var(--line)}
 .stat.link::after{content:"";position:absolute;right:10px;top:10px;width:8px;height:8px;border-right:2px solid var(--mute);border-top:2px solid var(--mute);rotate:45deg}
+button.entry.klik{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);border-radius:0;font:inherit;color:inherit;cursor:pointer;position:relative;padding:14px 22px 14px 0}
+h3+button.entry.klik{border-top:0}
+button.entry.klik::after{content:"";position:absolute;right:4px;top:50%;width:8px;height:8px;margin-top:-4px;border-right:2px solid var(--mute);border-top:2px solid var(--mute);rotate:45deg}
+button.entry.klik:hover b{text-decoration:underline}
+button.entry.klik:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .stat.link:hover{border-color:var(--ink)}.stat.link.bad{border-color:var(--bad)}
 #dlg{width:min(560px,100%);max-height:88vh;margin:auto auto 0;padding:0;border:0;border-radius:16px 16px 0 0;background:var(--bg);color:var(--ink);overflow:hidden}
 #dlg::backdrop{background:rgba(10,18,26,.6)}
@@ -292,8 +297,8 @@ function selesai(id){if(!adaNama())return;const r=openRows().find(x=>x.id===id);
 let DASH=[],AKT=[];
 function aktivitas(rows){const m=new Map();rows.forEach(r=>{const nh=r.jenis==="NIHIL";if(r.batal&&nh)return;
   const sh=SHIFTS[shiftIdx(r.shift)],nama=String(r.petugas||"").trim()||"Tanpa nama",k=[r.tanggal,sh,nama.toLowerCase()].join("|");
-  const a=m.get(k)||{tanggal:r.tanggal,shift:sh,nama,regu:r.regu||"",temuan:0,batal:0,nihil:[]};m.set(k,a);
-  if(r.batal)a.batal++;else if(nh)a.nihil.push(r.area);else a.temuan++});
+  const a=m.get(k)||{tanggal:r.tanggal,shift:sh,nama,regu:r.regu||"",temuan:0,batal:0,nihil:[],ids:[]};m.set(k,a);
+  if(r.batal)a.batal++;else if(nh)a.nihil.push(r.area);else{a.temuan++;a.ids.push(r.id)}});
  return [...m.values()].sort((a,b)=>(b.tanggal+(b.shift===SHIFTS[1]?1:0)).localeCompare(a.tanggal+(a.shift===SHIFTS[1]?1:0)))}
 const ringkas=a=>[a.temuan?a.temuan+" temuan":"",a.nihil.length?(a.nihil.length===AREAS.length?"Nihil semua area":"Nihil: "+a.nihil.join(", ")):"",a.batal?a.batal+" dibatalkan":""].filter(Boolean).join(". ");
 const bulanNama=b=>new Date(b+"-01T00:00").toLocaleDateString("id-ID",{month:"long",year:"numeric"});
@@ -308,7 +313,7 @@ async function loadDash(diam){const b=$("#d-bulan").value;if(!b)return;if(!diam)
  try{const j=await gGet({mode:"bulan",bulan:b});if(!V2)throw 0;rows=j.items}catch(e){rows=localRows().filter(r=>r.tanggal.startsWith(b));lokal=NOTE()||`<div class="card note">Tidak terhubung. Yang tampil hanya data di perangkat ini.</div>`}
  if($("#d-bulan").value!==b)return;
  const ada=rows.filter(r=>!r.batal&&r.jenis!=="NIHIL");DASH=ada;AKT=aktivitas(rows);
- const akt=AKT.length?`<div class="card"><h3>Aktivitas jaga</h3>${AKT.map(a=>`<div class="entry"><div class="row between"><b>${esc(a.nama)}${a.regu?" (Regu "+esc(a.regu)+")":""}</b><span class="pill ${a.temuan?"s":a.nihil.length?"ok":""}">${a.temuan?a.temuan+" temuan":a.nihil.length?"Nihil":"Dibatalkan"}</span></div><p class="sub">${esc(fmt(a.tanggal))}, ${a.shift}</p><p>${esc(ringkas(a))}</p></div>`).join("")}</div>`:"";
+ const akt=AKT.length?`<div class="card"><h3>Aktivitas jaga</h3>${AKT.map((a,i)=>{const k=!!a.temuan,t=k?"span":"p",x=k?' style="display:block;margin-top:6px"':"";return `<${k?`button type="button" class="entry klik" data-detail="akt:${i}" aria-haspopup="dialog" aria-label="Lihat ${a.temuan} temuan ${esc(a.nama)}, ${esc(fmt(a.tanggal))}, ${a.shift}"`:'div class="entry"'}><${k?"span":"div"} class="row between"><b>${esc(a.nama)}${a.regu?" (Regu "+esc(a.regu)+")":""}</b><span class="pill ${a.temuan?"s":a.nihil.length?"ok":""}">${a.temuan?a.temuan+" temuan":a.nihil.length?"Nihil":"Dibatalkan"}</span></${k?"span":"div"}><${t} class="sub"${x}>${esc(fmt(a.tanggal))}, ${a.shift}</${t}><${t}${x}>${esc(ringkas(a))}</${t}></${k?"button":"div"}>`}).join("")}</div>`:"";
  const bars=(judul,keys,get)=>{const c=keys.map(k=>[k,ada.filter(r=>get(r)===k).length]),max=Math.max(1,...c.map(x=>x[1]));
   return `<div class="card"><h3>${judul}</h3>`+c.sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<div class="bar"><div><span>${esc(k)}</span><b>${n}</b></div><i style="--w:${n/max*100}%" aria-hidden="true"></i></div>`).join("")+`</div>`};
  BATAL=rows.filter(r=>r.batal&&r.jenis!=="NIHIL");
@@ -385,11 +390,13 @@ function hdr(){const m=S.meta,n=m.nama.trim();$("#h-shift").textContent=SHIFTS[m
 const statBtn=(n,w,f,l)=>n?`<button class="stat link bad" type="button" data-detail="${w}:${f}" aria-haspopup="dialog" aria-label="${l}: ${n}. Buka detail"><b>${n}</b><span>${l}</span></button>`:`<div class="stat"><b>0</b><span>${l}</span></div>`;
 const statTl=(n,w)=>statBtn(n,w,"tl","Perlu tindak lanjut"),statHi=(n,w)=>statBtn(n,w,"hi","Risiko tinggi");
 let DET=null;
-function detailRows(){const[w,f]=DET.split(":"),ok=f==="hi"?r=>r.risiko===SEV[2]:r=>r.status===ST[1];
+function detailRows(){const[w,f]=DET.split(":");
+ if(w==="akt"){const a=AKT[+f]||{ids:[],nama:"",tanggal:date,shift:""};return{judul:a.nama+(a.regu?" (Regu "+a.regu+")":"")+", "+fmt(a.tanggal)+", "+a.shift,rows:DASH.filter(r=>a.ids.includes(r.id))}}
+ const ok=f==="hi"?r=>r.risiko===SEV[2]:r=>r.status===ST[1];
  if(w==="lap"){const k=lapDate||date;return{judul:fmt(k),rows:day(k).items.map(x=>({...rowOf(k,x)})).filter(ok)}}
  const b=$("#d-bulan").value;return{judul:bulanNama(b),rows:DASH.filter(ok)}}
 function renderDetail(){const{judul,rows}=detailRows();rows.sort((a,c)=>(a.tanggal+urut(a.jam)).localeCompare(c.tanggal+urut(c.jam)));
- const hi=DET.endsWith(":hi");$("#dlg-t").textContent=(hi?"Risiko tinggi (":"Perlu tindak lanjut (")+rows.length+")";$("#dlg-s").textContent=judul;
+ const hi=DET.endsWith(":hi");$("#dlg-t").textContent=(DET.startsWith("akt")?"Temuan jaga (":hi?"Risiko tinggi (":"Perlu tindak lanjut (")+rows.length+")";$("#dlg-s").textContent=judul;
  $("#dlg-b").innerHTML=rows.length?rows.map(r=>{const u=umur(r.tanggal);return `<div class="entry${r.risiko===SEV[2]?" hi":""}"><div class="row between"><span class="age ${u?"old":""}">${u?u+" hari":"Hari ini"}</span><span class="pill ${r.risiko===SEV[2]?"t":r.risiko===SEV[1]?"s":""}">Risiko ${esc(String(r.risiko).toLowerCase())}</span></div>
   <p><b>${esc(r.area)}</b>: ${esc(r.jenis)}</p><p>${esc(r.uraian)}</p>${r.tindakan?`<p class="sub">Tindakan: ${esc(r.tindakan)}</p>`:""}<p class="sub">${esc(fmt(r.tanggal))}, ${esc(r.jam)}. ${esc(r.shift)}${r.petugas?", "+esc(r.petugas):""}</p>
   <div class="row" style="margin-top:8px">${r.status===ST[1]?`<button class="btn alt" type="button" data-done="${esc(r.id)}">Tandai sudah ditangani</button>`:`<span class="pill ok">Sudah ditangani</span>`}</div></div>`}).join(""):`<div class="empty" style="padding:24px 0">${hi?"Tidak ada temuan risiko tinggi.":"Semua temuan sudah ditangani."}</div>`}
